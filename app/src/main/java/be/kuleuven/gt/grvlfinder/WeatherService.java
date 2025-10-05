@@ -52,11 +52,11 @@ public class WeatherService {
         public String getDetailedReport() {
             StringBuilder report = new StringBuilder();
             report.append(String.format("Past %d days:\n", DAYS_TO_ANALYZE));
-            report.append(String.format("• Rainy days: %d\n", rainyDaysCount));
-            report.append(String.format("• Total precipitation: %.1f mm\n", totalPrecipitationMm));
+            report.append(String.format("â€¢ Rainy days: %d\n", rainyDaysCount));
+            report.append(String.format("â€¢ Total precipitation: %.1f mm\n", totalPrecipitationMm));
 
             if (isMuddy) {
-                report.append("\n⚠️ Warning: Unpaved roads may be muddy");
+                report.append("\nâš ï¸ Warning: Unpaved roads may be muddy");
             }
 
             return report.toString();
@@ -150,10 +150,10 @@ public class WeatherService {
 
                 if (condition.isMuddy) {
                     condition.warningMessage = String.format(
-                            "⚠️ Recent rain (%d days): Unpaved roads may be muddy",
+                            "âš ï¸ Recent rain (%d days): Unpaved roads may be muddy",
                             condition.rainyDaysCount);
                 } else {
-                    condition.warningMessage = "✓ Good conditions: Limited recent rain";
+                    condition.warningMessage = "âœ“ Good conditions: Limited recent rain";
                 }
 
                 Log.d(TAG, String.format("Weather analysis: %d rainy days, %.1f mm total, muddy=%b",
@@ -284,12 +284,12 @@ public class WeatherService {
 
         if (surface.contains("dirt") || surface.contains("ground") ||
                 surface.contains("earth") || surface.contains("unpaved")) {
-            return String.format("⚠️ High mud risk - %d rainy days recently",
+            return String.format("âš ï¸ High mud risk - %d rainy days recently",
                     condition.rainyDaysCount);
         }
 
         if (surface.contains("gravel") || surface.contains("compacted")) {
-            return String.format("⚠️ Moderate mud risk - %d rainy days recently",
+            return String.format("âš ï¸ Moderate mud risk - %d rainy days recently",
                     condition.rainyDaysCount);
         }
 

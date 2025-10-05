@@ -33,11 +33,11 @@ public class MainActivity extends BaseMapActivity {
     private static final long CACHE_TTL_MS = 60 * 1000;
 
     private Button findButton, exportButton, undoButton, criteriaButton, drawExploreButton, gpxAnalyzerButton;
-    private Button weatherButton; // NEW
+    private Button weatherButton;
     private ProgressBar progressBar;
 
     private Map<String, Integer> weights = new HashMap<>();
-    private WeatherAwareScoreCalculator scoreCalculator; // CHANGED from ScoreCalculator
+    private WeatherAwareScoreCalculator scoreCalculator;
     private FilterManager filterManager;
     private RouteManager routeManager;
 
@@ -51,12 +51,16 @@ public class MainActivity extends BaseMapActivity {
     private Button bikeTypeButton;
     private BikeTypeManager bikeTypeManager;
     private View legendView;
-    private LinearLayout weatherLegendView; // NEW
+    private LinearLayout weatherLegendView;
     private Button tutorialButton;
 
     private boolean hasLoadedWeatherOnce = false;
     private GeoPoint lastWeatherFetchLocation = null;
     private static final double WEATHER_REFETCH_DISTANCE_KM = 5.0;
+
+    private FavoriteSegmentManager favoriteSegmentManager;
+    private Button favoritesButton, saveSegmentButton;
+    private boolean isSavingFavorite = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -73,6 +77,7 @@ public class MainActivity extends BaseMapActivity {
 
         scoreCalculator.setBikeTypeManager(bikeTypeManager);
         routeManager.setDependencies(bikeTypeManager, scoreCalculator);
+        favoriteSegmentManager = new FavoriteSegmentManager(this, map);
 
         bindUI();
         setupEventHandlers();
@@ -83,12 +88,9 @@ public class MainActivity extends BaseMapActivity {
             startActivity(new android.content.Intent(MainActivity.this, SettingsActivity.class));
         });
 
-        // ENHANCED: Fetch weather for initial viewport after map loads
         map.addMapListener(new org.osmdroid.events.MapListener() {
             @Override
             public boolean onScroll(org.osmdroid.events.ScrollEvent event) {
-                // Optional: Fetch weather when user scrolls to new area
-                // fetchWeatherForCurrentViewport();
                 return false;
             }
 
@@ -111,8 +113,13 @@ public class MainActivity extends BaseMapActivity {
         gpxAnalyzerButton = findViewById(R.id.gpxAnalyzerButton);
         tutorialButton = findViewById(R.id.tutorialButton);
         weatherButton = findViewById(R.id.weatherButton);
+        favoritesButton = findViewById(R.id.favoritesButton);
+        saveSegmentButton = findViewById(R.id.saveSegmentButton);
 
-        // NEW: Make OSM attribution clickable
+        if (saveSegmentButton != null) {
+            saveSegmentButton.setVisibility(View.GONE);
+        }
+
         TextView osmAttribution = findViewById(R.id.osmAttribution);
         osmAttribution.setOnClickListener(v -> {
             Intent browserIntent = new Intent(Intent.ACTION_VIEW,
@@ -126,7 +133,6 @@ public class MainActivity extends BaseMapActivity {
             legendContainer.addView(legendView);
             LegendView.updateForBikeType(legendView, bikeTypeManager.getCurrentBikeType());
 
-            // NEW: Add weather indicator to legend
             weatherLegendView = WeatherLegendView.create(this);
             legendContainer.addView(weatherLegendView);
         }
@@ -152,7 +158,15 @@ public class MainActivity extends BaseMapActivity {
         bikeTypeButton.setOnClickListener(v -> showBikeTypeDialog());
         gpxAnalyzerButton.setOnClickListener(v -> openGpxAnalyzer());
         tutorialButton.setOnClickListener(v -> openTutorial());
-        weatherButton.setOnClickListener(v -> showWeatherDialog()); // NEW
+        weatherButton.setOnClickListener(v -> showWeatherDialog());
+
+        if (favoritesButton != null) {
+            favoritesButton.setOnClickListener(v -> showFavoritesMenu());
+        }
+
+        if (saveSegmentButton != null) {
+            saveSegmentButton.setOnClickListener(v -> handleSaveFavoriteSegment());
+        }
 
         if (criteriaButton != null) {
             criteriaButton.setOnClickListener(v ->
@@ -176,13 +190,11 @@ public class MainActivity extends BaseMapActivity {
         map.getOverlays().add(new MapEventsOverlay(mapReceiver));
     }
 
-    // NEW: Weather methods
     private void fetchWeatherForCurrentLocation() {
         if (weatherLegendView != null) {
             WeatherLegendView.setLoading(weatherLegendView, true);
         }
 
-        // Wait for location to be available
         if (locationOverlay != null) {
             locationOverlay.runOnFirstFix(() -> {
                 runOnUiThread(() -> {
@@ -202,22 +214,18 @@ public class MainActivity extends BaseMapActivity {
                 new WeatherService.WeatherCallback() {
                     @Override
                     public void onWeatherDataReceived(WeatherService.WeatherCondition condition) {
-                        // Set weather condition in calculator
                         scoreCalculator.setWeatherCondition(condition);
 
-                        // Update legend
                         if (weatherLegendView != null) {
                             WeatherLegendView.updateWeatherStatus(weatherLegendView, condition);
                         }
 
-                        // Show notification if muddy
                         if (condition.isMuddy) {
                             Toast.makeText(MainActivity.this,
                                     condition.warningMessage,
                                     Toast.LENGTH_LONG).show();
                         }
 
-                        // Re-score existing roads if we have them
                         if (lastResultsCache != null && !lastResultsCache.isEmpty()) {
                             for (PolylineResult road : lastResultsCache) {
                                 int newScore = scoreCalculator.calculateScore(
@@ -249,8 +257,14 @@ public class MainActivity extends BaseMapActivity {
     }
 
     private void toggleDrawExploreMode() {
+        if (isSavingFavorite) {
+            Toast.makeText(this, "Finish or cancel favorite segment first", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
         if (!hasLoadedRoads && !isDrawingRoute) {
-            Toast.makeText(this, "Please use 'Find Gravel' first to load roads in this area", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Please use 'Find Gravel' first to load roads in this area",
+                    Toast.LENGTH_LONG).show();
             return;
         }
 
@@ -258,9 +272,10 @@ public class MainActivity extends BaseMapActivity {
 
         if (!isDrawingRoute) {
             isDrawingRoute = true;
-            drawExploreButton.setText("🔍");
+            drawExploreButton.setText("🔒");
             bottomContainer.setVisibility(View.VISIBLE);
-            Toast.makeText(this, "Route drawing activated - tap anywhere to draw", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "Route drawing activated - tap anywhere to draw",
+                    Toast.LENGTH_SHORT).show();
 
             if (lastResultsCache != null) {
                 drawResults(filterManager.applyFilter(lastResultsCache));
@@ -415,9 +430,9 @@ public class MainActivity extends BaseMapActivity {
 
             pl.setWidth(12.0f);
 
-            if (!isDrawingRoute) {
+            // FIXED: Don't show dialog when selecting for favorites or when in drawing mode
+            if (!isDrawingRoute && !isSavingFavorite && !favoriteSegmentManager.isInSelectingMode()) {
                 pl.setOnClickListener((polyline, mapView, eventPos) -> {
-                    // CHANGED: Pass scoreCalculator to dialog
                     EnhancedPolylineDetailsDialog.show(MainActivity.this, pr, scoreCalculator);
                     return true;
                 });
@@ -467,7 +482,6 @@ public class MainActivity extends BaseMapActivity {
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == REQ_PERM_LOCATION) {
-            // handle if needed
         }
     }
 
@@ -573,7 +587,6 @@ public class MainActivity extends BaseMapActivity {
 
         Log.d(TAG, "Fetching weather for viewport");
 
-        // Calculate center point
         double centerLat = (bbox.getLatNorth() + bbox.getLatSouth()) / 2.0;
         double centerLon = (bbox.getLonEast() + bbox.getLonWest()) / 2.0;
         GeoPoint centerPoint = new GeoPoint(centerLat, centerLon);
@@ -582,26 +595,21 @@ public class MainActivity extends BaseMapActivity {
                 new WeatherService.WeatherCallback() {
                     @Override
                     public void onWeatherDataReceived(WeatherService.WeatherCondition condition) {
-                        // Track where we fetched weather
                         lastWeatherFetchLocation = centerPoint;
 
-                        // Set weather condition in calculator
                         scoreCalculator.setWeatherCondition(condition);
 
-                        // Update legend with animation
                         if (weatherLegendView != null) {
                             WeatherLegendView.updateWeatherStatus(weatherLegendView, condition);
                             WeatherLegendView.animateUpdate(weatherLegendView);
                         }
 
-                        // Show notification if muddy
                         if (condition.isMuddy) {
                             Toast.makeText(MainActivity.this,
                                     "⚠️ " + condition.rainyDaysCount + " rainy days detected - dirt roads may be muddy",
                                     Toast.LENGTH_LONG).show();
                         }
 
-                        // Re-score existing roads if we have them
                         if (lastResultsCache != null && !lastResultsCache.isEmpty()) {
                             rescoreRoadsWithWeather();
                         }
@@ -620,9 +628,6 @@ public class MainActivity extends BaseMapActivity {
                 });
     }
 
-    /**
-     * Re-score all cached roads with current weather conditions
-     */
     private void rescoreRoadsWithWeather() {
         if (lastResultsCache == null || lastResultsCache.isEmpty()) {
             return;
@@ -631,7 +636,6 @@ public class MainActivity extends BaseMapActivity {
         Log.d(TAG, "Re-scoring " + lastResultsCache.size() + " roads with weather data");
 
         for (PolylineResult road : lastResultsCache) {
-            // Recalculate score with weather-aware calculator
             int newScore;
             double maxSlope = road.getMaxSlopePercent();
 
@@ -651,13 +655,9 @@ public class MainActivity extends BaseMapActivity {
             road.setScore(newScore);
         }
 
-        // Update the map display
         updateMapFilter();
     }
 
-    /**
-     * Enhanced handleFindGravel with weather fetching
-     */
     private void handleFindGravel() {
         BoundingBox bbox = map.getBoundingBox();
         double latSpan = bbox.getLatNorth() - bbox.getLatSouth();
@@ -668,12 +668,10 @@ public class MainActivity extends BaseMapActivity {
             return;
         }
 
-        // Check cache for road data
         if (lastBBoxQueried != null && bboxSimilar(bbox, lastBBoxQueried)
                 && lastResultsCache != null
                 && (System.currentTimeMillis() - lastQueryTimeMs) < CACHE_TTL_MS) {
 
-            // Roads are cached, but check if we need fresh weather data
             GeoPoint currentCenter = new GeoPoint(
                     (bbox.getLatNorth() + bbox.getLatSouth()) / 2.0,
                     (bbox.getLonEast() + bbox.getLonWest()) / 2.0
@@ -688,10 +686,8 @@ public class MainActivity extends BaseMapActivity {
             return;
         }
 
-        // STEP 1: Fetch weather for this region first
         fetchWeatherForCurrentViewport();
 
-        // STEP 2: Then fetch road data
         OverpassService.fetchData(bbox, scoreCalculator, bikeTypeManager, new OverpassService.OverpassCallback() {
             @Override
             public void onPreExecute() {
@@ -728,7 +724,7 @@ public class MainActivity extends BaseMapActivity {
 
     private boolean shouldRefetchWeather(GeoPoint currentLocation) {
         if (lastWeatherFetchLocation == null) {
-            return true; // Never fetched before
+            return true;
         }
 
         double distanceKm = lastWeatherFetchLocation.distanceToAsDouble(currentLocation) / 1000.0;
@@ -745,19 +741,15 @@ public class MainActivity extends BaseMapActivity {
         WeatherService.fetchWeatherCondition(location, new WeatherService.WeatherCallback() {
             @Override
             public void onWeatherDataReceived(WeatherService.WeatherCondition condition) {
-                // Update last fetch location
                 lastWeatherFetchLocation = location;
 
-                // Set weather condition in calculator
                 scoreCalculator.setWeatherCondition(condition);
 
-                // Update legend with animation
                 if (weatherLegendView != null) {
                     WeatherLegendView.updateWeatherStatus(weatherLegendView, condition);
                     WeatherLegendView.animateUpdate(weatherLegendView);
                 }
 
-                // Show notification if conditions changed
                 if (condition.isMuddy) {
                     Toast.makeText(MainActivity.this,
                             "Weather updated: " + condition.rainyDaysCount + " rainy days - dirt roads may be muddy",
@@ -768,7 +760,6 @@ public class MainActivity extends BaseMapActivity {
                             Toast.LENGTH_SHORT).show();
                 }
 
-                // Re-score existing roads with new weather
                 if (lastResultsCache != null && !lastResultsCache.isEmpty()) {
                     Log.d(TAG, "Re-scoring roads with fresh weather data");
                     rescoreRoadsWithWeather();
@@ -788,20 +779,15 @@ public class MainActivity extends BaseMapActivity {
         });
     }
 
-    /**
-     * Enhanced showWeatherDialog with better error handling
-     */
     private void showWeatherDialog() {
         WeatherService.WeatherCondition condition = scoreCalculator.getCurrentWeatherCondition();
 
         if (condition != null) {
             WeatherWarningDialog.show(this, condition);
         } else {
-            // Try fetching fresh data for current viewport
             Toast.makeText(this, "Fetching weather data...", Toast.LENGTH_SHORT).show();
             fetchWeatherForCurrentViewport();
 
-            // Show dialog after a delay to allow weather to load
             new Handler().postDelayed(() -> {
                 WeatherService.WeatherCondition cond = scoreCalculator.getCurrentWeatherCondition();
                 if (cond != null) {
@@ -810,6 +796,273 @@ public class MainActivity extends BaseMapActivity {
                     WeatherWarningDialog.showError(this, "Weather data could not be retrieved");
                 }
             }, 2000);
+        }
+    }
+
+    // UPDATED: Enhanced favorites menu
+    private void showFavoritesMenu() {
+        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        builder.setTitle("Favorite Segments");
+
+        String[] options = {
+                "Manage Favorites",
+                "View All Favorites",
+                "Save Current Route as Favorite",
+                "Select Road To Save as Favorite",
+                "Draw New Favorite Segment"
+        };
+
+        builder.setItems(options, (dialog, which) -> {
+            switch (which) {
+                case 0:
+                    viewAllFavorites();
+                    break;
+                case 1:
+                    showManageFavoritesDialog();
+                    break;
+                case 2:
+                    saveCurrentRouteAsFavorite();
+                    break;
+                case 3:
+                    startSelectingRoadForFavorite();
+                    break;
+                case 4:
+                    startDrawingFavoriteSegment();
+                    break;
+            }
+        });
+
+        builder.setNegativeButton("Cancel", null);
+        builder.show();
+    }
+
+    // NEW: Show manage favorites dialog with visibility controls
+    private void showManageFavoritesDialog() {
+        FavoriteSegmentDialog.showManageFavoritesDialog(this, favoriteSegmentManager);
+    }
+
+    private void viewAllFavorites() {
+        List<FavoriteSegment> segments = favoriteSegmentManager.getAllSegments();
+
+        FavoriteSegmentsListDialog.show(this, segments, segment -> {
+            FavoriteSegmentDialog.show(this, segment, new FavoriteSegmentDialog.SegmentActionCallback() {
+                @Override
+                public void onRename(String newName) {
+                    favoriteSegmentManager.renameSegment(segment.getId(), newName);
+                    Toast.makeText(MainActivity.this, "✓ Segment renamed", Toast.LENGTH_SHORT).show();
+                }
+
+                @Override
+                public void onDelete() {
+                    favoriteSegmentManager.deleteSegment(segment.getId(),
+                            new FavoriteSegmentManager.DeleteCallback() {
+                                @Override
+                                public void onSuccess(String message) {
+                                    Toast.makeText(MainActivity.this, message, Toast.LENGTH_SHORT).show();
+                                }
+
+                                @Override
+                                public void onError(String error) {
+                                    Toast.makeText(MainActivity.this, error, Toast.LENGTH_SHORT).show();
+                                }
+                            });
+                }
+
+                @Override
+                public void onExport() {
+                    // Handled by manager
+                }
+
+                @Override
+                public void onManageVisibility() {
+                    FavoritesVisibilityDialog.show(MainActivity.this, favoriteSegmentManager, () -> {
+                        map.invalidate();
+                    });
+                }
+            });
+        });
+    }
+
+    private void saveCurrentRouteAsFavorite() {
+        if (!routeManager.hasRoute()) {
+            Toast.makeText(this, "No route drawn yet", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        List<GeoPoint> route = routeManager.getDrawnRoute();
+        String suggestedName = getSuggestedSegmentName(route);
+        showSaveSegmentDialog(route, suggestedName);
+    }
+
+    // UPDATED: Now sets selecting mode flag
+    private void startSelectingRoadForFavorite() {
+        if (lastResultsCache == null || lastResultsCache.isEmpty()) {
+            Toast.makeText(this, "Please use 'Find Gravel' first to load roads", Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        favoriteSegmentManager.setSelectingMode(true);
+        Toast.makeText(this, "Tap on any road to save it as a favorite", Toast.LENGTH_LONG).show();
+
+        // Redraw results to remove click listeners for details dialog
+        drawResults(filterManager.applyFilter(lastResultsCache));
+
+        // Enable selection mode on existing polylines
+        for (int i = 0; i < currentPolylines.size(); i++) {
+            Polyline pl = currentPolylines.get(i);
+            PolylineResult pr = filterManager.applyFilter(lastResultsCache).get(i);
+
+            pl.setOnClickListener((polyline, mapView, eventPos) -> {
+                String suggestedName = getSuggestedSegmentName(pr.getPoints());
+                showSaveSegmentDialog(pr.getPoints(), suggestedName);
+
+                // Reset selection mode
+                favoriteSegmentManager.setSelectingMode(false);
+                updateMapFilter();
+                return true;
+            });
+        }
+    }
+
+    private void startDrawingFavoriteSegment() {
+        if (!hasLoadedRoads) {
+            Toast.makeText(this, "Please use 'Find Gravel' first to load roads in this area",
+                    Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        routeManager.clearRoute();
+
+        isSavingFavorite = true;
+        isDrawingRoute = true;
+        drawExploreButton.setText("🔒");
+
+        if (saveSegmentButton != null) {
+            saveSegmentButton.setVisibility(View.VISIBLE);
+        }
+
+        LinearLayout bottomContainer = findViewById(R.id.bottomButtonContainer);
+        if (bottomContainer != null) {
+            bottomContainer.setVisibility(View.VISIBLE);
+        }
+
+        Toast.makeText(this, "Draw your favorite segment - tap anywhere on the map",
+                Toast.LENGTH_LONG).show();
+    }
+
+    private void handleSaveFavoriteSegment() {
+        if (!routeManager.hasRoute()) {
+            Toast.makeText(this, "Draw a route first", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        List<GeoPoint> route = routeManager.getDrawnRoute();
+        String suggestedName = getSuggestedSegmentName(route);
+        showSaveSegmentDialog(route, suggestedName);
+
+        exitFavoriteDrawingMode();
+    }
+
+    private void exitFavoriteDrawingMode() {
+        isSavingFavorite = false;
+        isDrawingRoute = false;
+        drawExploreButton.setText("✏️");
+
+        if (saveSegmentButton != null) {
+            saveSegmentButton.setVisibility(View.GONE);
+        }
+
+        LinearLayout bottomContainer = findViewById(R.id.bottomButtonContainer);
+        if (bottomContainer != null) {
+            bottomContainer.setVisibility(View.GONE);
+        }
+
+        routeManager.clearRoute();
+        updateMapFilter();
+    }
+
+    // NEW: Get suggested name based on road name
+    private String getSuggestedSegmentName(List<GeoPoint> points) {
+        if (points == null || points.isEmpty() || lastResultsCache == null) {
+            return "My Favorite Section";
+        }
+
+        // Try to find road name at the midpoint of the segment
+        GeoPoint midPoint = points.get(points.size() / 2);
+        String roadName = favoriteSegmentManager.getRoadNameAtPoint(midPoint, lastResultsCache);
+
+        if (roadName != null && !roadName.isEmpty()) {
+            return roadName;
+        }
+
+        // Fallback: Try start point
+        roadName = favoriteSegmentManager.getRoadNameAtPoint(points.get(0), lastResultsCache);
+        if (roadName != null && !roadName.isEmpty()) {
+            return roadName;
+        }
+
+        return "My Favorite Section";
+    }
+
+    // UPDATED: Now accepts suggested name parameter
+    private void showSaveSegmentDialog(List<GeoPoint> points, String suggestedName) {
+        if (points == null || points.size() < 2) {
+            Toast.makeText(this, "Not enough points to save", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        builder.setTitle("Save Favorite Segment");
+
+        final EditText input = new EditText(this);
+        input.setHint("Enter segment name");
+        input.setText(suggestedName != null ? suggestedName : "My Favorite Section");
+        input.setSelectAllOnFocus(true);
+        builder.setView(input);
+
+        builder.setPositiveButton("Save", (dialog, which) -> {
+            String name = input.getText().toString().trim();
+            if (name.isEmpty()) {
+                name = "Favorite Segment";
+            }
+
+            progressBar.setVisibility(View.VISIBLE);
+
+            favoriteSegmentManager.saveSegment(points, name,
+                    new FavoriteSegmentManager.SaveCallback() {
+                        @Override
+                        public void onSuccess(String message) {
+                            progressBar.setVisibility(View.GONE);
+                            Toast.makeText(MainActivity.this, message, Toast.LENGTH_SHORT).show();
+
+                            if (isSavingFavorite) {
+                                exitFavoriteDrawingMode();
+                            }
+                        }
+
+                        @Override
+                        public void onError(String error) {
+                            progressBar.setVisibility(View.GONE);
+                            Toast.makeText(MainActivity.this, error, Toast.LENGTH_SHORT).show();
+                        }
+                    });
+        });
+
+        builder.setNegativeButton("Cancel", (dialog, which) -> {
+            if (isSavingFavorite) {
+                exitFavoriteDrawingMode();
+            }
+        });
+
+        builder.show();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+
+        if (favoriteSegmentManager != null) {
+            favoriteSegmentManager.refreshSegments();
         }
     }
 }
