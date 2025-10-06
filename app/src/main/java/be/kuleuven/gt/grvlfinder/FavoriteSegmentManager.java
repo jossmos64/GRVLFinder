@@ -22,6 +22,7 @@ public class FavoriteSegmentManager {
 
     private Context context;
     private MapView mapView;
+    private CategoryManager categoryManager;
     private List<FavoriteSegment> segments = new ArrayList<>();
     private Map<String, Polyline> segmentOverlays = new HashMap<>();
     private Map<String, Boolean> segmentVisibility = new HashMap<>();
@@ -31,6 +32,7 @@ public class FavoriteSegmentManager {
     public FavoriteSegmentManager(Context context, MapView mapView) {
         this.context = context;
         this.mapView = mapView;
+        this.categoryManager = new CategoryManager(context);
 
         storageDir = new File(context.getFilesDir(), FAVORITES_DIR);
         if (!storageDir.exists()) {
@@ -38,6 +40,10 @@ public class FavoriteSegmentManager {
         }
 
         loadAllSegments();
+    }
+
+    public CategoryManager getCategoryManager() {
+        return categoryManager;
     }
 
     public void setSelectingMode(boolean selecting) {
@@ -48,7 +54,8 @@ public class FavoriteSegmentManager {
         return isSelectingForFavorite;
     }
 
-    public void saveSegment(List<GeoPoint> points, String name, SaveCallback callback) {
+    // Updated to save with category
+    public void saveSegment(List<GeoPoint> points, String name, String categoryId, SaveCallback callback) {
         if (points == null || points.size() < 2) {
             if (callback != null) callback.onError("Not enough points to save");
             return;
@@ -68,6 +75,16 @@ public class FavoriteSegmentManager {
 
             segments.add(segment);
             segmentVisibility.put(id, true);
+
+            // Add to category
+            if (categoryId != null) {
+                categoryManager.addSegmentToCategory(categoryId, id);
+            } else {
+                // Add to default category if none specified
+                categoryManager.addSegmentToCategory(
+                        categoryManager.getDefaultCategory().getId(), id);
+            }
+
             addSegmentToMap(segment);
 
             Log.d(TAG, "Saved favorite segment: " + name + " (" + points.size() + " points)");
@@ -79,8 +96,17 @@ public class FavoriteSegmentManager {
         }
     }
 
+    // Legacy method for backward compatibility
+    public void saveSegment(List<GeoPoint> points, String name, SaveCallback callback) {
+        saveSegment(points, name, null, callback);
+    }
+
     public void savePolylineAsSegment(PolylineResult polyline, String name, SaveCallback callback) {
         saveSegment(polyline.getPoints(), name, callback);
+    }
+
+    public void savePolylineAsSegment(PolylineResult polyline, String name, String categoryId, SaveCallback callback) {
+        saveSegment(polyline.getPoints(), name, categoryId, callback);
     }
 
     public void deleteSegment(String segmentId, DeleteCallback callback) {
@@ -97,15 +123,23 @@ public class FavoriteSegmentManager {
             return;
         }
 
+        // Remove from map
         Polyline overlay = segmentOverlays.get(segmentId);
         if (overlay != null) {
             mapView.getOverlays().remove(overlay);
             segmentOverlays.remove(segmentId);
         }
 
+        // Remove from category
+        FavoriteCategory category = categoryManager.getCategoryForSegment(segmentId);
+        if (category != null) {
+            categoryManager.removeSegmentFromCategory(category.getId(), segmentId);
+        }
+
         segments.remove(toRemove);
         segmentVisibility.remove(segmentId);
 
+        // Delete file
         File gpxFile = new File(storageDir, segmentId + ".gpx");
         if (gpxFile.exists()) {
             gpxFile.delete();
@@ -148,6 +182,15 @@ public class FavoriteSegmentManager {
         refreshSegments();
     }
 
+    public void setCategoryVisibility(String categoryId, boolean visible) {
+        FavoriteCategory category = categoryManager.getCategoryById(categoryId);
+        if (category != null) {
+            for (String segmentId : category.getSegmentIds()) {
+                setSegmentVisibility(segmentId, visible);
+            }
+        }
+    }
+
     public boolean isSegmentVisible(String segmentId) {
         return segmentVisibility.getOrDefault(segmentId, true);
     }
@@ -182,6 +225,16 @@ public class FavoriteSegmentManager {
                 if (segment != null) {
                     segments.add(segment);
                     segmentVisibility.put(segment.getId(), true);
+
+                    // Ensure segment is in a category
+                    FavoriteCategory category = categoryManager.getCategoryForSegment(segment.getId());
+                    if (category == null) {
+                        // Add to default category if not categorized
+                        categoryManager.addSegmentToCategory(
+                                categoryManager.getDefaultCategory().getId(),
+                                segment.getId());
+                    }
+
                     addSegmentToMap(segment);
                 }
             } catch (Exception e) {
@@ -241,7 +294,6 @@ public class FavoriteSegmentManager {
 
             @Override
             public void onManageVisibility() {
-                // Show the manage favorites dialog
                 FavoriteSegmentDialog.showManageFavoritesDialog(context, FavoriteSegmentManager.this);
             }
         });
@@ -281,6 +333,24 @@ public class FavoriteSegmentManager {
         return new ArrayList<>(segments);
     }
 
+    public List<FavoriteSegment> getSegmentsByCategory(String categoryId) {
+        List<FavoriteSegment> categorySegments = new ArrayList<>();
+        FavoriteCategory category = categoryManager.getCategoryById(categoryId);
+
+        if (category != null) {
+            for (String segmentId : category.getSegmentIds()) {
+                for (FavoriteSegment segment : segments) {
+                    if (segment.getId().equals(segmentId)) {
+                        categorySegments.add(segment);
+                        break;
+                    }
+                }
+            }
+        }
+
+        return categorySegments;
+    }
+
     public FavoriteSegment findNearbySegment(GeoPoint point, double maxDistanceMeters) {
         for (FavoriteSegment segment : segments) {
             List<GeoPoint> points = segment.getPoints();
@@ -299,9 +369,6 @@ public class FavoriteSegmentManager {
         return null;
     }
 
-    /**
-     * Get the road name from a point by checking OSM tags
-     */
     public String getRoadNameAtPoint(GeoPoint point, List<PolylineResult> roads) {
         if (roads == null || roads.isEmpty()) {
             return null;

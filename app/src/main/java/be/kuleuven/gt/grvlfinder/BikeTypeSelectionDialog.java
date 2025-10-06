@@ -1,7 +1,10 @@
 package be.kuleuven.gt.grvlfinder;
 
 import android.content.Context;
+import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
@@ -13,6 +16,12 @@ import com.google.android.material.bottomsheet.BottomSheetDialog;
 
 public class BikeTypeSelectionDialog {
 
+    private static final int BG_COLOR = Color.parseColor("#f2ead7");
+    private static final int TEXT_COLOR = Color.parseColor("#475e41");
+    private static final int ACCENT_COLOR = Color.parseColor("#d0b58a");
+    private static final int CARD_BG = Color.WHITE;
+    private static final int SELECTED_BG = Color.parseColor("#E8DCC8");
+
     public interface BikeTypeSelectionCallback {
         void onBikeTypeSelected(BikeType bikeType);
         void onCustomCriteriaRequested();
@@ -23,39 +32,59 @@ public class BikeTypeSelectionDialog {
                             BikeTypeSelectionCallback callback) {
         BottomSheetDialog dialog = new BottomSheetDialog(context);
         ScrollView scroll = new ScrollView(context);
+        scroll.setBackgroundColor(BG_COLOR);
+
         LinearLayout container = new LinearLayout(context);
         container.setOrientation(LinearLayout.VERTICAL);
+        container.setBackgroundColor(BG_COLOR);
 
-        int padding = dpToPx(context, 20);
+        int padding = dpToPx(context, 24);
         container.setPadding(padding, padding, padding, padding);
 
-        // Create Title
+        // Header with icon and title
+        LinearLayout header = new LinearLayout(context);
+        header.setOrientation(LinearLayout.VERTICAL);
+        header.setGravity(Gravity.CENTER);
+        header.setPadding(0, 0, 0, dpToPx(context, 16));
+
+        TextView icon = new TextView(context);
+        icon.setText("🚴");
+        icon.setTextSize(48f);
+        icon.setGravity(Gravity.CENTER);
+        header.addView(icon);
+
         TextView title = new TextView(context);
-        title.setText("Select your bicycle type");
-        title.setTextSize(18f);
+        title.setText("Select Your Bicycle Type");
+        title.setTextSize(24f);
         title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setTextColor(TEXT_COLOR);
+        title.setGravity(Gravity.CENTER);
+        title.setPadding(0, dpToPx(context, 8), 0, 0);
+        header.addView(title);
 
-        LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-        );
-        titleParams.bottomMargin = dpToPx(context, 16);
-        container.addView(title, titleParams);
+        TextView subtitle = new TextView(context);
+        subtitle.setText("Choose the profile that matches your riding style");
+        subtitle.setTextSize(14f);
+        subtitle.setTextColor(Color.parseColor("#666666"));
+        subtitle.setGravity(Gravity.CENTER);
+        subtitle.setPadding(0, dpToPx(context, 4), 0, 0);
+        header.addView(subtitle);
 
-        // Create elevation checkbox container
-        LinearLayout elevationContainer = createElevationCheckbox(context, elevationEnabled, callback);
+        container.addView(header);
 
         // Add bike type options
         for (BikeType bikeType : BikeType.values()) {
-            addBikeTypeOption(context, container, bikeType, currentType, callback, dialog);
+            addModernBikeTypeOption(context, container, bikeType, currentType, callback, dialog);
         }
 
-        // Add elevation checkbox at the bottom
+        // Create elevation checkbox container
+        LinearLayout elevationContainer = createModernElevationCheckbox(context, elevationEnabled, callback);
+
         LinearLayout.LayoutParams checkboxParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
         );
-        checkboxParams.topMargin = dpToPx(context, 16);
+        checkboxParams.topMargin = dpToPx(context, 20);
         container.addView(elevationContainer, checkboxParams);
 
         // Update checkbox visibility based on current bike type
@@ -66,24 +95,29 @@ public class BikeTypeSelectionDialog {
         dialog.show();
     }
 
-    private static LinearLayout createElevationCheckbox(Context context, boolean elevationEnabled,
-                                                        BikeTypeSelectionCallback callback) {
-        LinearLayout checkboxContainer = new LinearLayout(context);
-        checkboxContainer.setOrientation(LinearLayout.VERTICAL);
+    private static LinearLayout createModernElevationCheckbox(Context context, boolean elevationEnabled,
+                                                              BikeTypeSelectionCallback callback) {
+        LinearLayout card = createCard(context);
+        LinearLayout content = new LinearLayout(context);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dpToPx(context, 16), dpToPx(context, 16),
+                dpToPx(context, 16), dpToPx(context, 16));
 
         CheckBox elevationCheckbox = new CheckBox(context);
         elevationCheckbox.setText("Use elevation data for accurate slopes");
-        elevationCheckbox.setTextSize(14f);
+        elevationCheckbox.setTextSize(15f);
+        elevationCheckbox.setTextColor(TEXT_COLOR);
+        elevationCheckbox.setTypeface(Typeface.DEFAULT_BOLD);
         elevationCheckbox.setChecked(elevationEnabled);
 
-        // Add explanation text
         TextView explanation = new TextView(context);
-        explanation.setText("(Increases accuracy but makes searching slower)");
-        explanation.setTextSize(12f);
-        explanation.setTextColor(0xFF666666);
+        explanation.setText("Increases accuracy but makes searching slower");
+        explanation.setTextSize(13f);
+        explanation.setTextColor(Color.parseColor("#666666"));
+        explanation.setPadding(dpToPx(context, 32), dpToPx(context, 4), 0, 0);
 
-        checkboxContainer.addView(elevationCheckbox);
-        checkboxContainer.addView(explanation);
+        content.addView(elevationCheckbox);
+        content.addView(explanation);
 
         elevationCheckbox.setOnCheckedChangeListener((buttonView, isChecked) -> {
             if (callback != null) {
@@ -91,123 +125,123 @@ public class BikeTypeSelectionDialog {
             }
         });
 
-        return checkboxContainer;
+        card.addView(content);
+        return card;
     }
 
-    private static void addBikeTypeOption(Context context, LinearLayout container,
-                                          BikeType bikeType, BikeType currentType,
-                                          BikeTypeSelectionCallback callback,
-                                          BottomSheetDialog dialog) {
+    private static void addModernBikeTypeOption(Context context, LinearLayout container,
+                                                BikeType bikeType, BikeType currentType,
+                                                BikeTypeSelectionCallback callback,
+                                                BottomSheetDialog dialog) {
+        LinearLayout card = createCard(context);
+        boolean isSelected = (bikeType == currentType);
 
-        // Create option container
-        LinearLayout optionLayout = new LinearLayout(context);
-        optionLayout.setOrientation(LinearLayout.VERTICAL);
-        optionLayout.setPadding(dpToPx(context, 16), dpToPx(context, 12),
-                dpToPx(context, 16), dpToPx(context, 12));
-
-        // Set background based on selection
-        if (bikeType == currentType) {
-            optionLayout.setBackgroundResource(android.R.drawable.list_selector_background);
-            optionLayout.setBackgroundColor(0x22228B22); // Light green highlight
-        } else {
-            optionLayout.setBackgroundResource(android.R.drawable.list_selector_background);
+        if (isSelected) {
+            card.setBackgroundColor(SELECTED_BG);
+            GradientDrawable border = new GradientDrawable();
+            border.setColor(SELECTED_BG);
+            border.setStroke(dpToPx(context, 3), ACCENT_COLOR);
+            border.setCornerRadius(dpToPx(context, 16));
+            card.setBackground(border);
         }
 
-        // Main title with emoji
+        LinearLayout content = new LinearLayout(context);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dpToPx(context, 20), dpToPx(context, 16),
+                dpToPx(context, 20), dpToPx(context, 16));
+
+        // Title with emoji
         TextView nameView = new TextView(context);
         nameView.setText(bikeType.getFullDisplayName());
-        nameView.setTextSize(16f);
+        nameView.setTextSize(18f);
         nameView.setTypeface(Typeface.DEFAULT_BOLD);
-        if (bikeType == currentType) {
-            nameView.setTextColor(0xFF228B22); // Green for current selection
-        }
+        nameView.setTextColor(isSelected ? ACCENT_COLOR : TEXT_COLOR);
 
         // Description
         TextView descView = new TextView(context);
         descView.setText(bikeType.getDescription());
         descView.setTextSize(14f);
-        descView.setTextColor(0xFF666666);
+        descView.setTextColor(Color.parseColor("#666666"));
+        descView.setPadding(0, dpToPx(context, 6), 0, 0);
 
-        // Elevation info for applicable modes
+        // Elevation info badge
         TextView elevationInfo = new TextView(context);
         elevationInfo.setTextSize(12f);
-        elevationInfo.setTextColor(0xFF888888);
+        elevationInfo.setPadding(dpToPx(context, 8), dpToPx(context, 4),
+                dpToPx(context, 8), dpToPx(context, 4));
+
+        GradientDrawable badgeBg = new GradientDrawable();
+        badgeBg.setCornerRadius(dpToPx(context, 12));
 
         switch (bikeType) {
             case RACE_ROAD:
             case GRAVEL_BIKE:
-                elevationInfo.setText("Height analysis optional");
+                elevationInfo.setText("📊 Elevation optional");
+                badgeBg.setColor(Color.parseColor("#E3F2FD"));
+                elevationInfo.setTextColor(Color.parseColor("#1976D2"));
                 break;
             case RACE_BIKEPACKING:
             case GRAVEL_BIKEPACKING:
-                elevationInfo.setText("Height analysis always enabled - (makes searching slower)");
+                elevationInfo.setText("📊 Elevation always enabled");
+                badgeBg.setColor(Color.parseColor("#FFF3E0"));
+                elevationInfo.setTextColor(Color.parseColor("#F57C00"));
                 break;
             case CUSTOM:
-                elevationInfo.setText("Height analysis depending on settings");
+                elevationInfo.setText("⚙️ Configurable");
+                badgeBg.setColor(Color.parseColor("#F3E5F5"));
+                elevationInfo.setTextColor(Color.parseColor("#7B1FA2"));
                 break;
         }
-
-        LinearLayout.LayoutParams descParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-        );
-        descParams.topMargin = dpToPx(context, 4);
+        elevationInfo.setBackground(badgeBg);
 
         LinearLayout.LayoutParams elevationParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
         );
-        elevationParams.topMargin = dpToPx(context, 2);
+        elevationParams.topMargin = dpToPx(context, 8);
 
-        optionLayout.addView(nameView);
-        optionLayout.addView(descView, descParams);
-        optionLayout.addView(elevationInfo, elevationParams);
+        content.addView(nameView);
+        content.addView(descView);
+        content.addView(elevationInfo, elevationParams);
 
         // Add custom criteria button for CUSTOM mode
         if (bikeType == BikeType.CUSTOM) {
-            Button customButton = new Button(context);
-            customButton.setText("Configure criteria");
-            customButton.setTextSize(12f);
-            customButton.setBackgroundColor(0xFFDDDDDD);
-            customButton.setPadding(dpToPx(context, 8), dpToPx(context, 4),
-                    dpToPx(context, 8), dpToPx(context, 4));
-
-            LinearLayout.LayoutParams buttonParams = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-            );
-            buttonParams.topMargin = dpToPx(context, 8);
-
+            Button customButton = createButton(context, "⚙️ Configure Criteria", false);
             customButton.setOnClickListener(v -> {
                 if (callback != null) {
                     callback.onCustomCriteriaRequested();
                 }
             });
 
-            optionLayout.addView(customButton, buttonParams);
+            LinearLayout.LayoutParams buttonParams = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+            );
+            buttonParams.topMargin = dpToPx(context, 12);
+            content.addView(customButton, buttonParams);
         }
 
-        // Click listener for the whole option
-        optionLayout.setOnClickListener(v -> {
+        card.addView(content);
+
+        // Click listener for the whole card
+        card.setOnClickListener(v -> {
             if (callback != null) {
                 callback.onBikeTypeSelected(bikeType);
             }
             dialog.dismiss();
         });
 
-        // Add to container
-        LinearLayout.LayoutParams optionParams = new LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
         );
-        optionParams.bottomMargin = dpToPx(context, 8);
-        container.addView(optionLayout, optionParams);
+        cardParams.topMargin = dpToPx(context, 12);
+        container.addView(card, cardParams);
     }
 
     private static void updateElevationCheckboxVisibility(LinearLayout elevationContainer, BikeType bikeType) {
         if (elevationContainer == null) return;
 
-        // Show checkbox only for modes where it's relevant
         switch (bikeType) {
             case RACE_ROAD:
             case GRAVEL_BIKE:
@@ -222,6 +256,45 @@ public class BikeTypeSelectionDialog {
                 elevationContainer.setVisibility(View.VISIBLE);
                 break;
         }
+    }
+
+    private static LinearLayout createCard(Context context) {
+        LinearLayout card = new LinearLayout(context);
+        card.setOrientation(LinearLayout.VERTICAL);
+
+        GradientDrawable background = new GradientDrawable();
+        background.setColor(CARD_BG);
+        background.setCornerRadius(dpToPx(context, 16));
+        background.setStroke(dpToPx(context, 1), Color.parseColor("#E0E0E0"));
+        card.setBackground(background);
+
+        return card;
+    }
+
+    private static Button createButton(Context context, String text, boolean isPrimary) {
+        Button button = new Button(context);
+        button.setText(text);
+        button.setTextSize(14f);
+        button.setTypeface(Typeface.DEFAULT_BOLD);
+        button.setAllCaps(false);
+
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(dpToPx(context, 12));
+
+        if (isPrimary) {
+            bg.setColor(ACCENT_COLOR);
+            button.setTextColor(Color.WHITE);
+        } else {
+            bg.setColor(Color.WHITE);
+            bg.setStroke(dpToPx(context, 2), ACCENT_COLOR);
+            button.setTextColor(ACCENT_COLOR);
+        }
+
+        button.setBackground(bg);
+        button.setPadding(dpToPx(context, 16), dpToPx(context, 12),
+                dpToPx(context, 16), dpToPx(context, 12));
+
+        return button;
     }
 
     private static int dpToPx(Context context, int dp) {
