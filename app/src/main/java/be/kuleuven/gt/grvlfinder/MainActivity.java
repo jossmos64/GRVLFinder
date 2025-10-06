@@ -1,12 +1,14 @@
 package be.kuleuven.gt.grvlfinder;
 
 import android.app.AlertDialog;
+import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.util.Log;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -800,86 +802,272 @@ public class MainActivity extends BaseMapActivity {
     }
 
     // UPDATED: Enhanced favorites menu
-    private void showFavoritesMenu() {
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        builder.setTitle("Favorite Segments");
+    // Replace the favorites-related methods in MainActivity.java with these updated versions:
 
+    private void showFavoritesMenu() {
+        android.app.Dialog dialog = new android.app.Dialog(this);
+        dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+
+        LinearLayout mainLayout = new LinearLayout(this);
+        mainLayout.setOrientation(LinearLayout.VERTICAL);
+        mainLayout.setBackgroundColor(android.graphics.Color.parseColor("#f2ead7"));
+
+        // Header
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.VERTICAL);
+        header.setGravity(android.view.Gravity.CENTER);
+        header.setPadding(0, dpToPx(24), 0, dpToPx(16));
+
+        TextView icon = new TextView(this);
+        icon.setText("⭐");
+        icon.setTextSize(48f);
+        icon.setGravity(android.view.Gravity.CENTER);
+        header.addView(icon);
+
+        TextView title = new TextView(this);
+        title.setText("Favorite Segments");
+        title.setTextSize(24f);
+        title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        title.setTextColor(android.graphics.Color.parseColor("#475e41"));
+        title.setGravity(android.view.Gravity.CENTER);
+        title.setPadding(0, dpToPx(8), 0, 0);
+        header.addView(title);
+
+        mainLayout.addView(header);
+
+        // Options
         String[] options = {
-                "Manage Favorites",
-                "View All Favorites",
-                "Save Current Route as Favorite",
-                "Select Road To Save as Favorite",
-                "Draw New Favorite Segment"
+                "📁 Manage Categories",
+                "👁️ Show/Hide Segments",
+                "📋 Browse All Favorites",
+                "💾 Save Current Route",
+                "🎯 Select Road to Save",
+                "✏️ Draw New Favorite"
         };
 
-        builder.setItems(options, (dialog, which) -> {
-            switch (which) {
-                case 0:
-                    viewAllFavorites();
-                    break;
-                case 1:
-                    showManageFavoritesDialog();
-                    break;
-                case 2:
-                    saveCurrentRouteAsFavorite();
-                    break;
-                case 3:
-                    startSelectingRoadForFavorite();
-                    break;
-                case 4:
-                    startDrawingFavoriteSegment();
-                    break;
-            }
-        });
+        int[] optionActions = {0, 1, 2, 3, 4, 5};
 
-        builder.setNegativeButton("Cancel", null);
-        builder.show();
+        LinearLayout optionsContainer = new LinearLayout(this);
+        optionsContainer.setOrientation(LinearLayout.VERTICAL);
+        optionsContainer.setPadding(dpToPx(16), 0, dpToPx(16), dpToPx(16));
+
+        for (int i = 0; i < options.length; i++) {
+            final int which = optionActions[i];
+            LinearLayout optionCard = createOptionCard(this, options[i]);
+
+            optionCard.setOnClickListener(v -> {
+                dialog.dismiss();
+                switch (which) {
+                    case 0:
+                        showCategoryManager();
+                        break;
+                    case 1:
+                        showAllSegmentsVisibility();
+                        break;
+                    case 2:
+                        browseAllFavorites();
+                        break;
+                    case 3:
+                        saveCurrentRouteAsFavorite();
+                        break;
+                    case 4:
+                        startSelectingRoadForFavorite();
+                        break;
+                    case 5:
+                        startDrawingFavoriteSegment();
+                        break;
+                }
+            });
+
+            optionsContainer.addView(optionCard);
+
+            if (i < options.length - 1) {
+                addSpacing(optionsContainer, dpToPx(8));
+            }
+        }
+
+        mainLayout.addView(optionsContainer);
+
+        // Close button
+        android.widget.Button closeBtn = createModernButton(this, "Close", false);
+        closeBtn.setOnClickListener(v -> dialog.dismiss());
+
+        LinearLayout.LayoutParams btnParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        btnParams.setMargins(dpToPx(16), 0, dpToPx(16), dpToPx(16));
+        mainLayout.addView(closeBtn, btnParams);
+
+        dialog.setContentView(mainLayout);
+
+        android.view.Window window = dialog.getWindow();
+        if (window != null) {
+            window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            window.setBackgroundDrawableResource(android.R.color.transparent);
+        }
+
+        dialog.show();
     }
 
-    // NEW: Show manage favorites dialog with visibility controls
-    private void showManageFavoritesDialog() {
-        FavoriteSegmentDialog.showManageFavoritesDialog(this, favoriteSegmentManager);
+    private void showCategoryManager() {
+        CategoryManagerDialog.show(this,
+                favoriteSegmentManager.getCategoryManager(),
+                favoriteSegmentManager,
+                () -> {
+                    favoriteSegmentManager.refreshSegments();
+                    map.invalidate();
+                });
+    }
+
+    private void showAllSegmentsVisibility() {
+        AllSegmentsVisibilityDialog.show(this,
+                favoriteSegmentManager,
+                favoriteSegmentManager.getCategoryManager(),
+                () -> {
+                    map.invalidate();
+                });
+    }
+
+    private void browseAllFavorites() {
+        android.app.Dialog dialog = new android.app.Dialog(this);
+        dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+
+        LinearLayout mainLayout = new LinearLayout(this);
+        mainLayout.setOrientation(LinearLayout.VERTICAL);
+        mainLayout.setBackgroundColor(android.graphics.Color.parseColor("#f2ead7"));
+
+        // Header
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.VERTICAL);
+        header.setGravity(android.view.Gravity.CENTER);
+        header.setPadding(0, dpToPx(24), 0, dpToPx(16));
+
+        TextView title = new TextView(this);
+        title.setText("Browse Favorites");
+        title.setTextSize(24f);
+        title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        title.setTextColor(android.graphics.Color.parseColor("#475e41"));
+        title.setGravity(android.view.Gravity.CENTER);
+        header.addView(title);
+
+        mainLayout.addView(header);
+
+        // Options
+        LinearLayout optionsContainer = new LinearLayout(this);
+        optionsContainer.setOrientation(LinearLayout.VERTICAL);
+        optionsContainer.setPadding(dpToPx(16), 0, dpToPx(16), dpToPx(16));
+
+        LinearLayout allSegmentsCard = createOptionCard(this, "📋 All Segments");
+        allSegmentsCard.setOnClickListener(v -> {
+            dialog.dismiss();
+            viewAllFavorites();
+        });
+        optionsContainer.addView(allSegmentsCard);
+
+        addSpacing(optionsContainer, dpToPx(8));
+
+        LinearLayout byCategoryCard = createOptionCard(this, "📁 By Category");
+        byCategoryCard.setOnClickListener(v -> {
+            dialog.dismiss();
+            browseFavoritesByCategory();
+        });
+        optionsContainer.addView(byCategoryCard);
+
+        mainLayout.addView(optionsContainer);
+
+        // Close button
+        android.widget.Button closeBtn = createModernButton(this, "Close", false);
+        closeBtn.setOnClickListener(v -> dialog.dismiss());
+
+        LinearLayout.LayoutParams btnParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        btnParams.setMargins(dpToPx(16), 0, dpToPx(16), dpToPx(16));
+        mainLayout.addView(closeBtn, btnParams);
+
+        dialog.setContentView(mainLayout);
+
+        android.view.Window window = dialog.getWindow();
+        if (window != null) {
+            window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            window.setBackgroundDrawableResource(android.R.color.transparent);
+        }
+
+        dialog.show();
+    }
+
+    private void browseFavoritesByCategory() {
+        CategoryManager categoryManager = favoriteSegmentManager.getCategoryManager();
+
+        CategorySelectionDialog.show(this, categoryManager,
+                new CategorySelectionDialog.CategorySelectionCallback() {
+                    @Override
+                    public void onCategorySelected(FavoriteCategory category) {
+                        viewCategorySegments(category);
+                    }
+
+                    @Override
+                    public void onCreateNewCategory() {
+                        Toast.makeText(MainActivity.this,
+                                "Use 'Manage Categories' to create new categories",
+                                Toast.LENGTH_SHORT).show();
+                    }
+                });
+    }
+
+    private void viewCategorySegments(FavoriteCategory category) {
+        List<FavoriteSegment> segments = favoriteSegmentManager.getSegmentsByCategory(category.getId());
+
+        CategorySegmentsDialog.show(this, category, segments,
+                favoriteSegmentManager.getCategoryManager(),
+                favoriteSegmentManager,
+                () -> {
+                    favoriteSegmentManager.refreshSegments();
+                    map.invalidate();
+                });
     }
 
     private void viewAllFavorites() {
         List<FavoriteSegment> segments = favoriteSegmentManager.getAllSegments();
 
         FavoriteSegmentsListDialog.show(this, segments, segment -> {
-            FavoriteSegmentDialog.show(this, segment, new FavoriteSegmentDialog.SegmentActionCallback() {
-                @Override
-                public void onRename(String newName) {
-                    favoriteSegmentManager.renameSegment(segment.getId(), newName);
-                    Toast.makeText(MainActivity.this, "✓ Segment renamed", Toast.LENGTH_SHORT).show();
-                }
+            showSegmentDetails(segment);
+        });
+    }
 
-                @Override
-                public void onDelete() {
-                    favoriteSegmentManager.deleteSegment(segment.getId(),
-                            new FavoriteSegmentManager.DeleteCallback() {
-                                @Override
-                                public void onSuccess(String message) {
-                                    Toast.makeText(MainActivity.this, message, Toast.LENGTH_SHORT).show();
-                                }
+    private void showSegmentDetails(FavoriteSegment segment) {
+        FavoriteSegmentDialog.show(this, segment, new FavoriteSegmentDialog.SegmentActionCallback() {
+            @Override
+            public void onRename(String newName) {
+                favoriteSegmentManager.renameSegment(segment.getId(), newName);
+                Toast.makeText(MainActivity.this, "✅ Segment renamed", Toast.LENGTH_SHORT).show();
+            }
 
-                                @Override
-                                public void onError(String error) {
-                                    Toast.makeText(MainActivity.this, error, Toast.LENGTH_SHORT).show();
-                                }
-                            });
-                }
+            @Override
+            public void onDelete() {
+                favoriteSegmentManager.deleteSegment(segment.getId(),
+                        new FavoriteSegmentManager.DeleteCallback() {
+                            @Override
+                            public void onSuccess(String message) {
+                                Toast.makeText(MainActivity.this, message, Toast.LENGTH_SHORT).show();
+                            }
 
-                @Override
-                public void onExport() {
-                    // Handled by manager
-                }
+                            @Override
+                            public void onError(String error) {
+                                Toast.makeText(MainActivity.this, error, Toast.LENGTH_SHORT).show();
+                            }
+                        });
+            }
 
-                @Override
-                public void onManageVisibility() {
-                    FavoritesVisibilityDialog.show(MainActivity.this, favoriteSegmentManager, () -> {
-                        map.invalidate();
-                    });
-                }
-            });
+            @Override
+            public void onExport() {
+                // Handled by manager
+            }
+
+            @Override
+            public void onManageVisibility() {
+                FavoritesVisibilityDialog.show(MainActivity.this, favoriteSegmentManager, () -> {
+                    map.invalidate();
+                });
+            }
         });
     }
 
@@ -891,10 +1079,26 @@ public class MainActivity extends BaseMapActivity {
 
         List<GeoPoint> route = routeManager.getDrawnRoute();
         String suggestedName = getSuggestedSegmentName(route);
-        showSaveSegmentDialog(route, suggestedName);
+
+        // Show category selection dialog
+        CategorySelectionDialog.show(this, favoriteSegmentManager.getCategoryManager(),
+                new CategorySelectionDialog.CategorySelectionCallback() {
+                    @Override
+                    public void onCategorySelected(FavoriteCategory category) {
+                        showSaveSegmentDialog(route, suggestedName, category.getId());
+                    }
+
+                    @Override
+                    public void onCreateNewCategory() {
+                        CategorySelectionDialog.showCreateCategoryDialog(MainActivity.this,
+                                favoriteSegmentManager.getCategoryManager(),
+                                newCategory -> {
+                                    showSaveSegmentDialog(route, suggestedName, newCategory.getId());
+                                });
+                    }
+                }, suggestedName);
     }
 
-    // UPDATED: Now sets selecting mode flag
     private void startSelectingRoadForFavorite() {
         if (lastResultsCache == null || lastResultsCache.isEmpty()) {
             Toast.makeText(this, "Please use 'Find Gravel' first to load roads", Toast.LENGTH_LONG).show();
@@ -904,21 +1108,38 @@ public class MainActivity extends BaseMapActivity {
         favoriteSegmentManager.setSelectingMode(true);
         Toast.makeText(this, "Tap on any road to save it as a favorite", Toast.LENGTH_LONG).show();
 
-        // Redraw results to remove click listeners for details dialog
         drawResults(filterManager.applyFilter(lastResultsCache));
 
-        // Enable selection mode on existing polylines
         for (int i = 0; i < currentPolylines.size(); i++) {
             Polyline pl = currentPolylines.get(i);
             PolylineResult pr = filterManager.applyFilter(lastResultsCache).get(i);
 
             pl.setOnClickListener((polyline, mapView, eventPos) -> {
                 String suggestedName = getSuggestedSegmentName(pr.getPoints());
-                showSaveSegmentDialog(pr.getPoints(), suggestedName);
 
-                // Reset selection mode
-                favoriteSegmentManager.setSelectingMode(false);
-                updateMapFilter();
+                // Show category selection
+                CategorySelectionDialog.show(MainActivity.this,
+                        favoriteSegmentManager.getCategoryManager(),
+                        new CategorySelectionDialog.CategorySelectionCallback() {
+                            @Override
+                            public void onCategorySelected(FavoriteCategory category) {
+                                showSaveSegmentDialog(pr.getPoints(), suggestedName, category.getId());
+                                favoriteSegmentManager.setSelectingMode(false);
+                                updateMapFilter();
+                            }
+
+                            @Override
+                            public void onCreateNewCategory() {
+                                CategorySelectionDialog.showCreateCategoryDialog(MainActivity.this,
+                                        favoriteSegmentManager.getCategoryManager(),
+                                        newCategory -> {
+                                            showSaveSegmentDialog(pr.getPoints(), suggestedName, newCategory.getId());
+                                            favoriteSegmentManager.setSelectingMode(false);
+                                            updateMapFilter();
+                                        });
+                            }
+                        }, suggestedName);
+
                 return true;
             });
         }
@@ -958,9 +1179,26 @@ public class MainActivity extends BaseMapActivity {
 
         List<GeoPoint> route = routeManager.getDrawnRoute();
         String suggestedName = getSuggestedSegmentName(route);
-        showSaveSegmentDialog(route, suggestedName);
 
-        exitFavoriteDrawingMode();
+        // Show category selection
+        CategorySelectionDialog.show(this, favoriteSegmentManager.getCategoryManager(),
+                new CategorySelectionDialog.CategorySelectionCallback() {
+                    @Override
+                    public void onCategorySelected(FavoriteCategory category) {
+                        showSaveSegmentDialog(route, suggestedName, category.getId());
+                        exitFavoriteDrawingMode();
+                    }
+
+                    @Override
+                    public void onCreateNewCategory() {
+                        CategorySelectionDialog.showCreateCategoryDialog(MainActivity.this,
+                                favoriteSegmentManager.getCategoryManager(),
+                                newCategory -> {
+                                    showSaveSegmentDialog(route, suggestedName, newCategory.getId());
+                                    exitFavoriteDrawingMode();
+                                });
+                    }
+                }, suggestedName);
     }
 
     private void exitFavoriteDrawingMode() {
@@ -981,13 +1219,11 @@ public class MainActivity extends BaseMapActivity {
         updateMapFilter();
     }
 
-    // NEW: Get suggested name based on road name
     private String getSuggestedSegmentName(List<GeoPoint> points) {
         if (points == null || points.isEmpty() || lastResultsCache == null) {
             return "My Favorite Section";
         }
 
-        // Try to find road name at the midpoint of the segment
         GeoPoint midPoint = points.get(points.size() / 2);
         String roadName = favoriteSegmentManager.getRoadNameAtPoint(midPoint, lastResultsCache);
 
@@ -995,7 +1231,6 @@ public class MainActivity extends BaseMapActivity {
             return roadName;
         }
 
-        // Fallback: Try start point
         roadName = favoriteSegmentManager.getRoadNameAtPoint(points.get(0), lastResultsCache);
         if (roadName != null && !roadName.isEmpty()) {
             return roadName;
@@ -1004,23 +1239,74 @@ public class MainActivity extends BaseMapActivity {
         return "My Favorite Section";
     }
 
-    // UPDATED: Now accepts suggested name parameter
-    private void showSaveSegmentDialog(List<GeoPoint> points, String suggestedName) {
+    private void showSaveSegmentDialog(List<GeoPoint> points, String suggestedName, String categoryId) {
         if (points == null || points.size() < 2) {
             Toast.makeText(this, "Not enough points to save", Toast.LENGTH_SHORT).show();
             return;
         }
 
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        builder.setTitle("Save Favorite Segment");
+        android.app.Dialog dialog = new android.app.Dialog(this);
+        dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
 
-        final EditText input = new EditText(this);
+        LinearLayout container = new LinearLayout(this);
+        container.setOrientation(LinearLayout.VERTICAL);
+        container.setBackgroundColor(android.graphics.Color.parseColor("#f2ead7"));
+        container.setPadding(dpToPx(24), dpToPx(24), dpToPx(24), dpToPx(24));
+
+        // Header
+        TextView icon = new TextView(this);
+        icon.setText("💾");
+        icon.setTextSize(48f);
+        icon.setGravity(android.view.Gravity.CENTER);
+        container.addView(icon);
+
+        TextView title = new TextView(this);
+        title.setText("Save Favorite Segment");
+        title.setTextSize(20f);
+        title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        title.setTextColor(android.graphics.Color.parseColor("#475e41"));
+        title.setGravity(android.view.Gravity.CENTER);
+        title.setPadding(0, dpToPx(8), 0, 0);
+        container.addView(title);
+
+        // Category info
+        FavoriteCategory category = favoriteSegmentManager.getCategoryManager().getCategoryById(categoryId);
+        if (category != null) {
+            TextView categoryInfo = new TextView(this);
+            categoryInfo.setText("Category: 📁 " + category.getName());
+            categoryInfo.setTextSize(14f);
+            categoryInfo.setTextColor(android.graphics.Color.parseColor("#666666"));
+            categoryInfo.setGravity(android.view.Gravity.CENTER);
+            categoryInfo.setPadding(0, dpToPx(4), 0, dpToPx(16));
+            container.addView(categoryInfo);
+        }
+
+        addSpacing(container, dpToPx(16));
+
+        // Input field
+        final EditText input = createModernEditText(this);
         input.setHint("Enter segment name");
         input.setText(suggestedName != null ? suggestedName : "My Favorite Section");
         input.setSelectAllOnFocus(true);
-        builder.setView(input);
+        container.addView(input);
 
-        builder.setPositiveButton("Save", (dialog, which) -> {
+        addSpacing(container, dpToPx(24));
+
+        // Buttons
+        LinearLayout buttonLayout = new LinearLayout(this);
+        buttonLayout.setOrientation(LinearLayout.HORIZONTAL);
+        buttonLayout.setWeightSum(2f);
+
+        android.widget.Button cancelBtn = createModernButton(this, "Cancel", false);
+        cancelBtn.setOnClickListener(v -> {
+            dialog.dismiss();
+            if (isSavingFavorite) {
+                exitFavoriteDrawingMode();
+            }
+        });
+
+        android.widget.Button saveBtn = createModernButton(this, "💾 Save", true);
+        saveBtn.setOnClickListener(v -> {
             String name = input.getText().toString().trim();
             if (name.isEmpty()) {
                 name = "Favorite Segment";
@@ -1028,12 +1314,14 @@ public class MainActivity extends BaseMapActivity {
 
             progressBar.setVisibility(View.VISIBLE);
 
-            favoriteSegmentManager.saveSegment(points, name,
+            favoriteSegmentManager.saveSegment(points, name, categoryId,
                     new FavoriteSegmentManager.SaveCallback() {
                         @Override
                         public void onSuccess(String message) {
                             progressBar.setVisibility(View.GONE);
-                            Toast.makeText(MainActivity.this, message, Toast.LENGTH_SHORT).show();
+                            Toast.makeText(MainActivity.this,
+                                    "✅ " + message + " in " + category.getName(),
+                                    Toast.LENGTH_SHORT).show();
 
                             if (isSavingFavorite) {
                                 exitFavoriteDrawingMode();
@@ -1046,23 +1334,107 @@ public class MainActivity extends BaseMapActivity {
                             Toast.makeText(MainActivity.this, error, Toast.LENGTH_SHORT).show();
                         }
                     });
+
+            dialog.dismiss();
         });
 
-        builder.setNegativeButton("Cancel", (dialog, which) -> {
-            if (isSavingFavorite) {
-                exitFavoriteDrawingMode();
-            }
-        });
+        LinearLayout.LayoutParams btnParams = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        btnParams.setMargins(dpToPx(4), 0, dpToPx(4), 0);
 
-        builder.show();
+        buttonLayout.addView(cancelBtn, btnParams);
+        buttonLayout.addView(saveBtn, btnParams);
+        container.addView(buttonLayout);
+
+        dialog.setContentView(container);
+
+        android.view.Window window = dialog.getWindow();
+        if (window != null) {
+            window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            window.setBackgroundDrawableResource(android.R.color.transparent);
+        }
+
+        dialog.show();
+
+        input.requestFocus();
+        android.view.inputmethod.InputMethodManager imm =
+                (android.view.inputmethod.InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+        if (imm != null) {
+            imm.showSoftInput(input, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+        }
     }
 
-    @Override
-    protected void onResume() {
-        super.onResume();
+    private LinearLayout createOptionCard(Context context, String text) {
+        LinearLayout card = new LinearLayout(context);
+        card.setOrientation(LinearLayout.VERTICAL);
 
-        if (favoriteSegmentManager != null) {
-            favoriteSegmentManager.refreshSegments();
+        android.graphics.drawable.GradientDrawable background = new android.graphics.drawable.GradientDrawable();
+        background.setColor(android.graphics.Color.WHITE);
+        background.setCornerRadius(dpToPx(12));
+        background.setStroke(dpToPx(1), android.graphics.Color.parseColor("#E0E0E0"));
+        card.setBackground(background);
+
+        TextView textView = new TextView(context);
+        textView.setText(text);
+        textView.setTextSize(16f);
+        textView.setTextColor(android.graphics.Color.parseColor("#475e41"));
+        textView.setPadding(dpToPx(16), dpToPx(14), dpToPx(16), dpToPx(14));
+
+        card.addView(textView);
+        return card;
+    }
+
+    private android.widget.Button createModernButton(Context context, String text, boolean isPrimary) {
+        android.widget.Button button = new android.widget.Button(context);
+        button.setText(text);
+        button.setTextSize(15f);
+        button.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        button.setAllCaps(false);
+
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setCornerRadius(dpToPx(12));
+
+        if (isPrimary) {
+            bg.setColor(android.graphics.Color.parseColor("#d0b58a"));
+            button.setTextColor(android.graphics.Color.WHITE);
+        } else {
+            bg.setColor(android.graphics.Color.WHITE);
+            bg.setStroke(dpToPx(2), android.graphics.Color.parseColor("#d0b58a"));
+            button.setTextColor(android.graphics.Color.parseColor("#d0b58a"));
         }
+
+        button.setBackground(bg);
+        button.setPadding(dpToPx(20), dpToPx(14), dpToPx(20), dpToPx(14));
+
+        return button;
+    }
+
+    private EditText createModernEditText(Context context) {
+        EditText editText = new EditText(context);
+        editText.setTextSize(16f);
+        editText.setTextColor(android.graphics.Color.parseColor("#475e41"));
+
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setColor(android.graphics.Color.WHITE);
+        bg.setCornerRadius(dpToPx(8));
+        bg.setStroke(dpToPx(2), android.graphics.Color.parseColor("#d0b58a"));
+        editText.setBackground(bg);
+
+        editText.setPadding(dpToPx(16), dpToPx(12), dpToPx(16), dpToPx(12));
+
+        return editText;
+    }
+
+    private void addSpacing(LinearLayout parent, int heightPx) {
+        View spacer = new View(this);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, heightPx);
+        spacer.setLayoutParams(params);
+        parent.addView(spacer);
+    }
+
+    private int dpToPx(int dp) {
+        float density = getResources().getDisplayMetrics().density;
+        return Math.round(dp * density);
     }
 }
