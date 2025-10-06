@@ -19,6 +19,10 @@ public class ElevationService {
     private static final String TAG = "ElevationService";
     private static final ExecutorService executor = Executors.newSingleThreadExecutor();
 
+    // Only remove obvious bad data - don't mess with real slopes
+    private static final double MAX_VALID_ELEVATION = 5000.0;
+    private static final double MIN_VALID_ELEVATION = -50.0;
+
     public interface RoadElevationCallback {
         void onSuccess(List<PolylineResult> updatedResults);
         void onError(String error);
@@ -37,7 +41,6 @@ public class ElevationService {
 
         executor.execute(() -> {
             try {
-                // Create elevation requests for all roads
                 List<RoadElevationRequest> requests = new ArrayList<>();
                 List<GeoPoint> allElevationPoints = new ArrayList<>();
 
@@ -50,33 +53,34 @@ public class ElevationService {
 
                 Log.d(TAG, "Fetching elevation for " + allElevationPoints.size() + " strategic points");
 
-                // Fetch elevations for all points at once
+                // Fetch elevations for all points
                 List<Double> elevations = fetchElevationsInBatches(allElevationPoints);
+
+                // MINIMAL FIX: Only remove obvious outliers that create vertical spikes
+                elevations = removeObviousOutliers(elevations);
 
                 // Process results back to roads
                 int elevationIndex = 0;
                 for (RoadElevationRequest request : requests) {
                     PolylineResult road = roads.get(request.roadIndex);
 
-                    // Extract elevations for this road
                     List<Double> roadElevations = new ArrayList<>();
                     for (int j = 0; j < request.elevationPoints.size() && elevationIndex < elevations.size(); j++) {
                         roadElevations.add(elevations.get(elevationIndex++));
                     }
 
-                    // Calculate max slope for this road
                     double maxSlope = calculateRoadMaxSlope(request, roadElevations);
                     road.setMaxSlope(maxSlope);
 
-                    // CRITICAL FIX: Set altitude on all points in the road
+                    // Set altitude on all points
                     setAltitudesOnRoad(road.getPoints(), request.elevationPoints, roadElevations);
 
-                    Log.d(TAG, "Road " + request.roadIndex + ": calculated max slope = " + maxSlope + "%");
+                    Log.d(TAG, "Road " + request.roadIndex + ": max slope = " + maxSlope + "%");
                 }
 
                 new Handler(Looper.getMainLooper()).post(() -> {
                     if (callback != null) {
-                        Log.d(TAG, "Successfully calculated slope data and set elevations for all roads");
+                        Log.d(TAG, "Successfully calculated slope data");
                         callback.onSuccess(roads);
                     }
                 });
@@ -92,6 +96,81 @@ public class ElevationService {
         });
     }
 
+    private static List<Double> removeObviousOutliers(List<Double> rawElevations) {
+        if (rawElevations.size() < 3) return rawElevations;
+
+        List<Double> cleaned = new ArrayList<>(rawElevations);
+
+        // Step 1: Remove obviously invalid values only
+        for (int i = 0; i < cleaned.size(); i++) {
+            double elev = cleaned.get(i);
+            if (elev < MIN_VALID_ELEVATION || elev > MAX_VALID_ELEVATION ||
+                    Double.isNaN(elev) || Double.isInfinite(elev)) {
+                cleaned.set(i, getNeighborAverage(cleaned, i));
+                Log.d(TAG, "Removed invalid elevation at index " + i + ": " + elev);
+            }
+        }
+
+        // Step 2: Only remove TRUE vertical spikes
+        // A spike is: goes up sharply, then down sharply (or vice versa)
+        // The key is that it must REVERSE direction immediately
+        for (int i = 1; i < cleaned.size() - 1; i++) {
+            double prev = cleaned.get(i - 1);
+            double curr = cleaned.get(i);
+            double next = cleaned.get(i + 1);
+
+            double jump1 = curr - prev;      // First change
+            double jump2 = next - curr;      // Second change
+
+            // Check if this is a spike:
+            // 1. First jump must be large (>20m in either direction)
+            // 2. Second jump must reverse the first jump (opposite sign)
+            // 3. The two jumps should roughly cancel each other out
+
+            boolean isLargeJump = Math.abs(jump1) > 20.0;
+            boolean reversesDirection = (jump1 * jump2 < 0); // Opposite signs
+            boolean jumpsCancel = Math.abs(jump1 + jump2) < 10.0; // Net change is small
+
+            if (isLargeJump && reversesDirection && jumpsCancel) {
+                // This is a spike - replace with linear interpolation
+                double corrected = (prev + next) / 2.0;
+                Log.d(TAG, String.format("Spike removed at %d: %.1fm -> %.1fm (jump: %.1fm then %.1fm)",
+                        i, curr, corrected, jump1, jump2));
+                cleaned.set(i, corrected);
+            }
+        }
+
+        return cleaned;
+    }
+
+    /**
+     * Get average of valid neighbors
+     */
+    private static double getNeighborAverage(List<Double> values, int index) {
+        double sum = 0;
+        int count = 0;
+
+        if (index > 0 && isValidElevation(values.get(index - 1))) {
+            sum += values.get(index - 1);
+            count++;
+        }
+
+        if (index < values.size() - 1 && isValidElevation(values.get(index + 1))) {
+            sum += values.get(index + 1);
+            count++;
+        }
+
+        return count > 0 ? sum / count : 100.0;
+    }
+
+    private static boolean isValidElevation(double elev) {
+        return elev >= MIN_VALID_ELEVATION && elev <= MAX_VALID_ELEVATION &&
+                !Double.isNaN(elev) && !Double.isInfinite(elev);
+    }
+
+    /**
+     * Set altitudes - keep original logic, just cleaner data now
+     */
     private static void setAltitudesOnRoad(List<GeoPoint> roadPoints,
                                            List<GeoPoint> sampledPoints,
                                            List<Double> sampledElevations) {
@@ -120,9 +199,6 @@ public class ElevationService {
         Log.d(TAG, "Set altitude on " + roadPoints.size() + " points");
     }
 
-    /**
-     * Create an elevation request for a single road, needed for specific route analysis
-     */
     private static RoadElevationRequest createElevationRequest(PolylineResult road, int roadIndex) {
         List<GeoPoint> roadPoints = road.getPoints();
         double totalDistance = calculateTotalDistance(roadPoints);
@@ -133,7 +209,6 @@ public class ElevationService {
         request.elevationPoints = new ArrayList<>();
         request.segmentDistances = new ArrayList<>();
 
-        // Strategy: Sample elevation points optimally based on road length
         int targetSamples;
         double sampleInterval;
 
@@ -147,9 +222,6 @@ public class ElevationService {
 
         sampleInterval = totalDistance / (targetSamples - 1);
 
-        Log.d(TAG, "Road " + roadIndex + ": " + totalDistance + "m, " + targetSamples + " samples, " + sampleInterval + "m intervals");
-
-        // Create sample points along the road
         double currentDistance = 0.0;
         double nextSampleDistance = 0.0;
 
@@ -180,23 +252,17 @@ public class ElevationService {
             currentDistance += segmentDistance;
         }
 
-        // Always include the last point
         if (request.elevationPoints.size() < targetSamples ||
                 !request.elevationPoints.get(request.elevationPoints.size() - 1).equals(roadPoints.get(roadPoints.size() - 1))) {
             request.elevationPoints.add(roadPoints.get(roadPoints.size() - 1));
             request.segmentDistances.add(totalDistance);
         }
 
-        Log.d(TAG, "Created " + request.elevationPoints.size() + " elevation sample points for road " + roadIndex);
         return request;
     }
 
-    /**
-     * Calculate maximum slope for a road using elevation data, needed for specific route analysis
-     */
     private static double calculateRoadMaxSlope(RoadElevationRequest request, List<Double> elevations) {
         if (elevations.size() < 2) {
-            Log.w(TAG, "Not enough elevation data for slope calculation");
             return -1;
         }
 
@@ -212,17 +278,10 @@ public class ElevationService {
             double elevationDiff = Math.abs(elevation2 - elevation1);
 
             if (Double.isNaN(elevation1) || Double.isNaN(elevation2)) {
-                Log.w(TAG, "NaN elevation values, skipping segment");
-                continue;
-            }
-
-            if (elevation1 < -100 || elevation1 > 5000 || elevation2 < -100 || elevation2 > 5000) {
-                Log.w(TAG, "Suspicious elevation values: " + elevation1 + ", " + elevation2);
                 continue;
             }
 
             if (horizontalDistance < 20) {
-                Log.d(TAG, "Segment too short: " + horizontalDistance + "m, skipping");
                 continue;
             }
 
@@ -230,22 +289,15 @@ public class ElevationService {
 
             if (slopePercent >= 0 && slopePercent <= 40) {
                 segmentSlopes.add(slopePercent);
-                Log.d(TAG, String.format("Segment %.0f-%.0fm: %.1f%% slope (%.1fm rise over %.1fm)",
-                        distance1, distance2, slopePercent, elevationDiff, horizontalDistance));
-            } else {
-                Log.w(TAG, "Slope out of range: " + slopePercent + "%");
             }
         }
 
         if (segmentSlopes.isEmpty()) {
-            Log.w(TAG, "No valid slopes calculated");
             return -1;
         }
 
         segmentSlopes.sort(Double::compareTo);
         double maxSlope = segmentSlopes.get(segmentSlopes.size() - 1);
-
-        Log.d(TAG, "All slopes: " + segmentSlopes + " -> Max: " + maxSlope + "%");
 
         return Math.min(35.0, maxSlope);
     }
@@ -258,14 +310,11 @@ public class ElevationService {
             int end = Math.min(start + batchSize, points.size());
             List<GeoPoint> batch = points.subList(start, end);
 
-            Log.d(TAG, "Fetching elevation batch " + (start/batchSize + 1) + " of " +
-                    ((points.size() + batchSize - 1)/batchSize));
-
             try {
                 List<Double> batchElevations = fetchBatchElevations(batch);
                 allElevations.addAll(batchElevations);
             } catch (Exception e) {
-                Log.w(TAG, "Batch failed: " + e.getMessage() + ". Using defaults.");
+                Log.w(TAG, "Batch failed: " + e.getMessage());
                 for (int i = 0; i < batch.size(); i++) {
                     allElevations.add(100.0);
                 }

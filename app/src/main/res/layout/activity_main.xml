@@ -146,6 +146,67 @@
 
     </LinearLayout>
 
+    <FrameLayout
+        android:id="@+id/elevationGraphContainer"
+        android:layout_width="match_parent"
+        android:layout_height="260dp"
+        android:layout_alignParentBottom="true"
+        android:layout_marginBottom="60dp"
+        android:paddingTop="20dp"
+        android:background="#F5F5F5"
+        android:elevation="4dp"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical"
+            android:padding="8dp">
+
+            <!-- Header with title and close button -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:paddingBottom="4dp">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Elevation Profile"
+                    android:textSize="14sp"
+                    android:textStyle="bold"
+                    android:textColor="#333333"/>
+
+                <ImageButton
+                    android:id="@+id/closeElevationGraphButton"
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:src="@android:drawable/ic_menu_close_clear_cancel"
+                    android:tint="#666666"
+                    android:contentDescription="Close graph"/>
+            </LinearLayout>
+
+            <!-- The actual elevation graph view -->
+            <be.kuleuven.gt.grvlfinder.ElevationGraphView
+                android:id="@+id/elevationGraphView"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"/>
+
+            <!-- Loading indicator -->
+            <ProgressBar
+                android:id="@+id/elevationGraphProgress"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:visibility="gone"/>
+        </LinearLayout>
+    </FrameLayout>
+
     <!-- Bottom Buttons Container -->
     <LinearLayout
         android:id="@+id/bottomButtonContainer"

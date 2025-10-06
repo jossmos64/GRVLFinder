@@ -11,6 +11,8 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
@@ -64,6 +66,11 @@ public class MainActivity extends BaseMapActivity {
     private Button favoritesButton, saveSegmentButton;
     private boolean isSavingFavorite = false;
 
+    private ElevationGraphView elevationGraphView;
+    private FrameLayout elevationGraphContainer;
+    private ImageButton closeElevationGraphButton;
+    private ProgressBar elevationGraphProgress;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -84,6 +91,7 @@ public class MainActivity extends BaseMapActivity {
         bindUI();
         setupEventHandlers();
         updateUIForBikeType();
+        bindElevationGraphUI();
 
         Button settingsButton = findViewById(R.id.settingsButton);
         settingsButton.setOnClickListener(v -> {
@@ -151,6 +159,23 @@ public class MainActivity extends BaseMapActivity {
 
         filterManager.setButtons(btnGreen, btnYellow, btnRed);
         filterManager.setFilterCallback(() -> updateMapFilter());
+    }
+
+    private void bindElevationGraphUI() {
+        elevationGraphView = findViewById(R.id.elevationGraphView);
+        elevationGraphContainer = findViewById(R.id.elevationGraphContainer);
+        closeElevationGraphButton = findViewById(R.id.closeElevationGraphButton);
+        elevationGraphProgress = findViewById(R.id.elevationGraphProgress);
+
+        // Set up close button
+        if (closeElevationGraphButton != null) {
+            closeElevationGraphButton.setOnClickListener(v -> hideElevationGraph());
+        }
+
+        // Connect elevation graph to route manager
+        if (routeManager != null && elevationGraphView != null) {
+            routeManager.setElevationGraphView(elevationGraphView);
+        }
     }
 
     private void setupEventHandlers() {
@@ -276,6 +301,10 @@ public class MainActivity extends BaseMapActivity {
             isDrawingRoute = true;
             drawExploreButton.setText("🔒");
             bottomContainer.setVisibility(View.VISIBLE);
+
+            // Show elevation graph
+            showElevationGraph();
+
             Toast.makeText(this, "Route drawing activated - tap anywhere to draw",
                     Toast.LENGTH_SHORT).show();
 
@@ -286,12 +315,39 @@ public class MainActivity extends BaseMapActivity {
             isDrawingRoute = false;
             drawExploreButton.setText("✏️");
             bottomContainer.setVisibility(View.GONE);
+
+            // Hide elevation graph
+            hideElevationGraph();
+
             routeManager.clearRoute();
             Toast.makeText(this, "Explore mode activated", Toast.LENGTH_SHORT).show();
 
             if (lastResultsCache != null) {
                 drawResults(filterManager.applyFilter(lastResultsCache));
             }
+        }
+    }
+
+    private void showElevationGraph() {
+        if (elevationGraphContainer != null) {
+            elevationGraphContainer.setVisibility(View.VISIBLE);
+
+            // Animate in
+            elevationGraphContainer.setAlpha(0f);
+            elevationGraphContainer.animate()
+                    .alpha(1f)
+                    .setDuration(300)
+                    .start();
+        }
+    }
+
+    private void hideElevationGraph() {
+        if (elevationGraphContainer != null) {
+            elevationGraphContainer.animate()
+                    .alpha(0f)
+                    .setDuration(200)
+                    .withEndAction(() -> elevationGraphContainer.setVisibility(View.GONE))
+                    .start();
         }
     }
 
@@ -349,6 +405,17 @@ public class MainActivity extends BaseMapActivity {
                 .setView(dialogView)
                 .create();
 
+        // Show elevation stats if available
+        if (elevationGraphView != null) {
+            ElevationGraphView.ElevationStats stats = elevationGraphView.getStats();
+            if (stats != null) {
+                Toast.makeText(this,
+                        String.format("Route stats: ↗ %.0fm ↘ %.0fm",
+                                stats.elevationGain, stats.elevationLoss),
+                        Toast.LENGTH_LONG).show();
+            }
+        }
+
         cancelBtn.setOnClickListener(v -> dialog.dismiss());
 
         saveBtn.setOnClickListener(v -> {
@@ -359,54 +426,96 @@ public class MainActivity extends BaseMapActivity {
             String filename = routeName.replaceAll("[^a-zA-Z0-9_\\-]", "_") + ".gpx";
 
             progressBar.setVisibility(View.VISIBLE);
-            Toast.makeText(this, "Adding elevation data to route...", Toast.LENGTH_SHORT).show();
 
-            GpxElevationHelper.addElevationToRoute(this, routeManager.getDrawnRoute(),
-                    new GpxElevationHelper.ElevationCallback() {
-                        @Override
-                        public void onElevationAdded(List<GeoPoint> routeWithElevation) {
-                            progressBar.setVisibility(View.GONE);
+            // Check if route already has elevation data
+            List<GeoPoint> route = routeManager.getDrawnRoute();
+            boolean hasElevation = false;
+            for (GeoPoint point : route) {
+                if (point.getAltitude() != 0.0) {
+                    hasElevation = true;
+                    break;
+                }
+            }
 
-                            GpxExporter.exportRouteWithElevation(MainActivity.this, routeWithElevation, filename,
-                                    new GpxExporter.ExportCallback() {
-                                        @Override
-                                        public void onSuccess(String message) {
-                                            Toast.makeText(MainActivity.this, message, Toast.LENGTH_SHORT).show();
-                                        }
+            if (hasElevation) {
+                // Route already has elevation, export directly
+                Toast.makeText(this, "Exporting route with elevation data...", Toast.LENGTH_SHORT).show();
 
-                                        @Override
-                                        public void onError(String error) {
-                                            Toast.makeText(MainActivity.this, error, Toast.LENGTH_SHORT).show();
-                                        }
-                                    });
-                        }
+                GpxExporter.exportRouteWithElevation(MainActivity.this, route, filename,
+                        new GpxExporter.ExportCallback() {
+                            @Override
+                            public void onSuccess(String message) {
+                                progressBar.setVisibility(View.GONE);
+                                Toast.makeText(MainActivity.this, message, Toast.LENGTH_SHORT).show();
+                            }
 
-                        @Override
-                        public void onError(String error) {
-                            progressBar.setVisibility(View.GONE);
-                            Toast.makeText(MainActivity.this,
-                                    "Could not fetch elevation data. Exporting without elevation.",
-                                    Toast.LENGTH_LONG).show();
+                            @Override
+                            public void onError(String error) {
+                                progressBar.setVisibility(View.GONE);
+                                Toast.makeText(MainActivity.this, error, Toast.LENGTH_SHORT).show();
+                            }
+                        });
+            } else {
+                // Need to fetch elevation data
+                Toast.makeText(this, "Adding elevation data to route...", Toast.LENGTH_SHORT).show();
 
-                            GpxExporter.exportRouteWithElevation(MainActivity.this, routeManager.getDrawnRoute(), filename,
-                                    new GpxExporter.ExportCallback() {
-                                        @Override
-                                        public void onSuccess(String message) {
-                                            Toast.makeText(MainActivity.this, message, Toast.LENGTH_SHORT).show();
-                                        }
+                GpxElevationHelper.addElevationToRoute(this, route,
+                        new GpxElevationHelper.ElevationCallback() {
+                            @Override
+                            public void onElevationAdded(List<GeoPoint> routeWithElevation) {
+                                progressBar.setVisibility(View.GONE);
 
-                                        @Override
-                                        public void onError(String error) {
-                                            Toast.makeText(MainActivity.this, error, Toast.LENGTH_SHORT).show();
-                                        }
-                                    });
-                        }
-                    });
+                                GpxExporter.exportRouteWithElevation(MainActivity.this, routeWithElevation, filename,
+                                        new GpxExporter.ExportCallback() {
+                                            @Override
+                                            public void onSuccess(String message) {
+                                                Toast.makeText(MainActivity.this, message, Toast.LENGTH_SHORT).show();
+                                            }
+
+                                            @Override
+                                            public void onError(String error) {
+                                                Toast.makeText(MainActivity.this, error, Toast.LENGTH_SHORT).show();
+                                            }
+                                        });
+                            }
+
+                            @Override
+                            public void onError(String error) {
+                                progressBar.setVisibility(View.GONE);
+                                Toast.makeText(MainActivity.this,
+                                        "Could not fetch elevation data. Exporting without elevation.",
+                                        Toast.LENGTH_LONG).show();
+
+                                GpxExporter.exportRouteWithElevation(MainActivity.this, route, filename,
+                                        new GpxExporter.ExportCallback() {
+                                            @Override
+                                            public void onSuccess(String message) {
+                                                Toast.makeText(MainActivity.this, message, Toast.LENGTH_SHORT).show();
+                                            }
+
+                                            @Override
+                                            public void onError(String error) {
+                                                Toast.makeText(MainActivity.this, error, Toast.LENGTH_SHORT).show();
+                                            }
+                                        });
+                            }
+                        });
+            }
 
             dialog.dismiss();
         });
 
         dialog.show();
+    }
+
+    private void toggleElevationGraphVisibility() {
+        if (elevationGraphContainer != null) {
+            if (elevationGraphContainer.getVisibility() == View.VISIBLE) {
+                hideElevationGraph();
+            } else {
+                showElevationGraph();
+            }
+        }
     }
 
     private void updateMapFilter() {

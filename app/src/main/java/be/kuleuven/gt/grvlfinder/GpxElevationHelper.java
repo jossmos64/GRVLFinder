@@ -49,7 +49,7 @@ public class GpxElevationHelper {
         List<PolylineResult> roads = new java.util.ArrayList<>();
         roads.add(dummyRoad);
 
-        // Fetch elevation data
+        // Fetch elevation data (with spike removal)
         ElevationService.addSlopeDataToRoads(roads, new ElevationService.RoadElevationCallback() {
             @Override
             public void onSuccess(List<PolylineResult> updatedResults) {
