@@ -49,7 +49,6 @@ public class RouteManager {
 
     public void setLastResults(List<PolylineResult> results) {
         this.lastResults = results;
-        // Build road network graph whenever roads are updated
         if (results != null && !results.isEmpty()) {
             roadNetwork = new RoadNetwork(results);
             Log.d(TAG, "Built road network with " + roadNetwork.nodes.size() + " nodes");
@@ -58,7 +57,6 @@ public class RouteManager {
 
     public void addPointToRoute(GeoPoint tappedPoint) {
         GeoPoint snappedPoint = snapToNearestRoad(tappedPoint);
-        // Add visual feedback marker at snap location
         showSnapMarker(snappedPoint);
 
         if (drawnRoute.isEmpty()) {
@@ -69,14 +67,12 @@ public class RouteManager {
         }
 
         GeoPoint lastPoint = drawnRoute.get(drawnRoute.size() - 1);
-        // Use A* pathfinding through road network
         List<GeoPoint> path = findPathAStar(lastPoint, snappedPoint);
 
         if (path != null && !path.isEmpty()) {
             Log.d(TAG, "Found path with " + path.size() + " points");
             drawnRoute.addAll(path);
         } else {
-            // Fallback to straight line only if pathfinding completely fails
             Log.d(TAG, "Pathfinding failed, using straight line");
             addStraightLine(lastPoint, snappedPoint);
         }
@@ -88,7 +84,6 @@ public class RouteManager {
     private void fetchElevationForNewSegment() {
         if (drawnRoute.isEmpty()) return;
 
-        // Check if route already has elevation data
         boolean hasElevation = false;
         for (GeoPoint point : drawnRoute) {
             if (point.getAltitude() != 0.0) {
@@ -98,18 +93,14 @@ public class RouteManager {
         }
 
         if (hasElevation) {
-            // Route already has elevation from snapped roads
             updateElevationGraph();
             return;
         }
 
-        // Fetch elevation data for the route
         Log.d(TAG, "Fetching elevation data for drawn route...");
 
-        // Sample route points (max 50 points for API limits)
         List<GeoPoint> sampledPoints = sampleRouteForElevation(drawnRoute, 50);
 
-        // Create a dummy road for elevation service
         PolylineResult dummyRoad = new PolylineResult(sampledPoints, 0, new HashMap<>());
         List<PolylineResult> roads = new ArrayList<>();
         roads.add(dummyRoad);
@@ -119,16 +110,11 @@ public class RouteManager {
             public void onSuccess(List<PolylineResult> updatedResults) {
                 Log.d(TAG, "Elevation data fetched successfully");
 
-                // Get the updated points with elevation
                 List<GeoPoint> sampledWithElevation = updatedResults.get(0).getPoints();
-
-                // Interpolate elevation back to all route points
                 interpolateElevationToRoute(drawnRoute, sampledWithElevation);
 
-                // Update the graph
                 updateElevationGraph();
 
-                // Notify listener
                 if (elevationUpdateListener != null) {
                     elevationUpdateListener.onRouteElevationUpdated(new ArrayList<>(drawnRoute));
                 }
@@ -137,7 +123,6 @@ public class RouteManager {
             @Override
             public void onError(String error) {
                 Log.w(TAG, "Failed to fetch elevation: " + error);
-                // Still update graph with whatever data we have
                 updateElevationGraph();
             }
         });
@@ -149,7 +134,7 @@ public class RouteManager {
         }
 
         List<GeoPoint> sampled = new ArrayList<>();
-        sampled.add(route.get(0)); // Always include first point
+        sampled.add(route.get(0));
 
         double totalDistance = 0;
         for (int i = 1; i < route.size(); i++) {
@@ -172,7 +157,6 @@ public class RouteManager {
             }
         }
 
-        // Always include last point
         if (!sampled.contains(route.get(route.size() - 1))) {
             sampled.add(route.get(route.size() - 1));
         }
@@ -182,7 +166,6 @@ public class RouteManager {
 
     private void interpolateElevationToRoute(List<GeoPoint> route, List<GeoPoint> sampledWithElevation) {
         for (GeoPoint routePoint : route) {
-            // Find nearest sampled point with elevation
             double minDist = Double.MAX_VALUE;
             GeoPoint nearestSampled = null;
 
@@ -194,16 +177,19 @@ public class RouteManager {
                 }
             }
 
-            // Set interpolated elevation
             if (nearestSampled != null && nearestSampled.getAltitude() != 0.0) {
                 routePoint.setAltitude(nearestSampled.getAltitude());
             }
         }
     }
 
+    /**
+     * ENHANCED: Update elevation graph with road quality information
+     */
     private void updateElevationGraph() {
         if (elevationGraphView != null && !drawnRoute.isEmpty()) {
-            elevationGraphView.updateRoute(new ArrayList<>(drawnRoute));
+            // Pass both route and road quality data
+            elevationGraphView.updateRoute(new ArrayList<>(drawnRoute), lastResults);
         }
     }
 
@@ -215,7 +201,6 @@ public class RouteManager {
         mapView.getOverlays().add(snapMarker);
         mapView.invalidate();
 
-        // Remove marker after 1 second
         new android.os.Handler().postDelayed(() -> {
             mapView.getOverlays().remove(snapMarker);
             mapView.invalidate();
@@ -227,7 +212,6 @@ public class RouteManager {
             return null;
         }
 
-        // Find nearest nodes to start and end
         RoadNode startNode = roadNetwork.findNearestNode(start);
         RoadNode endNode = roadNetwork.findNearestNode(end);
 
@@ -236,7 +220,6 @@ public class RouteManager {
             return null;
         }
 
-        // A* algorithm
         PriorityQueue<PathNode> openSet = new PriorityQueue<>((a, b) ->
                 Double.compare(a.fScore, b.fScore));
 
@@ -256,14 +239,12 @@ public class RouteManager {
             PathNode current = openSet.poll();
 
             if (current.node == endNode) {
-                // Found path! Reconstruct it
                 Log.d(TAG, "Path found in " + iterations + " iterations");
                 return reconstructPath(current, start, end);
             }
 
             closedSet.add(current.node);
 
-            // Check all neighbors
             for (RoadEdge edge : current.node.edges) {
                 RoadNode neighbor = edge.to;
 
@@ -303,14 +284,12 @@ public class RouteManager {
 
         Collections.reverse(nodePath);
 
-        // Now convert node path to full point path following road geometry
         List<GeoPoint> fullPath = new ArrayList<>();
 
         for (int i = 0; i < nodePath.size() - 1; i++) {
             RoadNode from = nodePath.get(i);
             RoadNode to = nodePath.get(i + 1);
 
-            // Find the edge connecting these nodes
             RoadEdge connectingEdge = null;
             for (RoadEdge edge : from.edges) {
                 if (edge.to == to) {
@@ -320,14 +299,11 @@ public class RouteManager {
             }
 
             if (connectingEdge != null && connectingEdge.road != null) {
-                // Add the actual road geometry points (which have elevation data!)
                 List<GeoPoint> roadPoints = connectingEdge.road.getPoints();
 
-                // Find closest indices to from and to points
                 int startIdx = findClosestIndex(roadPoints, from.point);
                 int endIdx = findClosestIndex(roadPoints, to.point);
 
-                // Add points in correct order
                 if (startIdx < endIdx) {
                     for (int j = startIdx; j <= endIdx && j < roadPoints.size(); j++) {
                         fullPath.add(roadPoints.get(j));
@@ -378,7 +354,6 @@ public class RouteManager {
         GeoPoint bestPoint = null;
         double minDist = Double.MAX_VALUE;
 
-        // Check all road segments
         for (PolylineResult pr : lastResults) {
             List<GeoPoint> pts = pr.getPoints();
             for (int i = 0; i < pts.size() - 1; i++) {
@@ -511,7 +486,6 @@ public class RouteManager {
             for (PolylineResult road : roads) {
                 List<GeoPoint> points = road.getPoints();
 
-                // Add edges for each segment
                 for (int i = 0; i < points.size() - 1; i++) {
                     GeoPoint p1 = points.get(i);
                     GeoPoint p2 = points.get(i + 1);
@@ -521,7 +495,6 @@ public class RouteManager {
 
                     double distance = p1.distanceToAsDouble(p2);
 
-                    // Add bidirectional edges
                     n1.edges.add(new RoadEdge(n2, distance, road));
                     n2.edges.add(new RoadEdge(n1, distance, road));
                 }
