@@ -15,6 +15,7 @@ public class GpxElevationHelper {
 
     /**
      * Add elevation data to a drawn route before exporting to GPX
+     * Now uses offline SRTM data for fast, reliable elevation
      */
     public static void addElevationToRoute(Context context, List<GeoPoint> route, ElevationCallback callback) {
         if (route == null || route.isEmpty()) {
@@ -37,29 +38,22 @@ public class GpxElevationHelper {
             return;
         }
 
-        Log.d(TAG, "Fetching elevation data for " + route.size() + " points");
+        Log.d(TAG, "Fetching elevation data from offline SRTM tiles for " + route.size() + " points");
 
-        // Sample route points if too many (max 100 points for API limits)
-        List<GeoPoint> sampledPoints = sampleRoutePoints(route, 50.0, 100);
-
-        Log.d(TAG, "Sampling to " + sampledPoints.size() + " points for elevation lookup");
-
-        // Create dummy road for elevation service
-        PolylineResult dummyRoad = new PolylineResult(sampledPoints, 0, new java.util.HashMap<>());
+        // Create dummy road for hybrid elevation service
+        PolylineResult dummyRoad = new PolylineResult(route, 0, new java.util.HashMap<>());
         List<PolylineResult> roads = new java.util.ArrayList<>();
         roads.add(dummyRoad);
 
-        // Fetch elevation data (with spike removal)
-        ElevationService.addSlopeDataToRoads(roads, new ElevationService.RoadElevationCallback() {
+        // Use hybrid elevation service (offline SRTM data - much faster!)
+        HybridElevationService hybridService = new HybridElevationService(context);
+        hybridService.addSlopeDataToRoads(roads, new ElevationService.RoadElevationCallback() {
             @Override
             public void onSuccess(List<PolylineResult> updatedResults) {
-                Log.d(TAG, "Elevation data fetched successfully");
+                Log.d(TAG, "✓ Elevation data fetched successfully from offline tiles");
 
                 // Get the updated points with elevation
-                List<GeoPoint> sampledWithElevation = updatedResults.get(0).getPoints();
-
-                // Interpolate elevation back to all original route points
-                List<GeoPoint> routeWithElevation = interpolateElevation(route, sampledWithElevation);
+                List<GeoPoint> routeWithElevation = updatedResults.get(0).getPoints();
 
                 callback.onElevationAdded(routeWithElevation);
             }
@@ -70,70 +64,5 @@ public class GpxElevationHelper {
                 callback.onError(error);
             }
         });
-    }
-
-    /**
-     * Sample route points for elevation lookup (avoid hitting API limits)
-     */
-    private static List<GeoPoint> sampleRoutePoints(List<GeoPoint> route, double intervalMeters, int maxPoints) {
-        List<GeoPoint> sampled = new java.util.ArrayList<>();
-        sampled.add(route.get(0)); // Always include first point
-
-        double accumulatedDistance = 0;
-        double nextSampleDistance = intervalMeters;
-
-        for (int i = 1; i < route.size() && sampled.size() < maxPoints; i++) {
-            GeoPoint prev = route.get(i - 1);
-            GeoPoint curr = route.get(i);
-            double segmentDist = prev.distanceToAsDouble(curr);
-
-            accumulatedDistance += segmentDist;
-
-            if (accumulatedDistance >= nextSampleDistance) {
-                sampled.add(curr);
-                nextSampleDistance += intervalMeters;
-            }
-        }
-
-        // Always include last point
-        if (!sampled.contains(route.get(route.size() - 1))) {
-            sampled.add(route.get(route.size() - 1));
-        }
-
-        return sampled;
-    }
-
-    /**
-     * Interpolate elevation from sampled points to all route points
-     */
-    private static List<GeoPoint> interpolateElevation(List<GeoPoint> originalRoute, List<GeoPoint> sampledWithElevation) {
-        List<GeoPoint> result = new java.util.ArrayList<>();
-
-        for (GeoPoint routePoint : originalRoute) {
-            // Find nearest sampled point with elevation
-            double minDist = Double.MAX_VALUE;
-            GeoPoint nearestSampled = null;
-
-            for (GeoPoint sampled : sampledWithElevation) {
-                double dist = routePoint.distanceToAsDouble(sampled);
-                if (dist < minDist) {
-                    minDist = dist;
-                    nearestSampled = sampled;
-                }
-            }
-
-            // Create new point with interpolated elevation
-            double elevation = (nearestSampled != null && nearestSampled.getAltitude() != 0.0) ?
-                    nearestSampled.getAltitude() : 0.0;
-
-            GeoPoint newPoint = new GeoPoint(
-                    routePoint.getLatitude(),
-                    routePoint.getLongitude(),
-                    elevation
-            );
-            result.add(newPoint);
-        }
-
-        return result;
     }
 }

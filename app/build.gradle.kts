@@ -47,6 +47,8 @@ dependencies {
     implementation ("androidx.preference:preference:1.2.1")
     implementation ("androidx.viewpager2:viewpager2:1.0.0")
     implementation ("androidx.constraintlayout:constraintlayout:2.1.4")
+    implementation ("org.json:json:20210307")
+    implementation ("androidx.appcompat:appcompat:1.6.1")
 
 
 }

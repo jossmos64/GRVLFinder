@@ -1,6 +1,7 @@
 package be.kuleuven.gt.grvlfinder;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -72,12 +73,127 @@ public class ElevationCleanerAdvanced {
         // 5) Detect & fix wide plateaus (distance-aware), but only if safe (no crazy slopes created)
         double[] plateauFixed = fixPlateauSpikes(smoothed, d);
 
-        // Build return list
+        // na plateauFixed is berekend:
+        double[] finalFixed = punishAbsurdChanges(plateauFixed, d);
+
+// bouw en return lijst uit finalFixed (zoals eerder)
         List<Double> out = new ArrayList<>(n);
-        for (int i = 0; i < n; i++) out.add(plateauFixed[i]);
+        for (int i = 0; i < n; i++) out.add(finalFixed[i]);
+        return out;
+
+    }
+
+    /**
+     * Final pass that punishes any absurd local height jumps:
+     * - fixes edge spikes (first/last),
+     * - fixes single-point or short spikes missed earlier,
+     * - smooths a brutal jump between end and start by blending ends.
+     */
+    private static double[] punishAbsurdChanges(double[] e, double[] d) {
+        int n = e.length;
+        double[] out = e.clone();
+
+        if (n < 3) return out;
+
+        // conservative thresholds (can tune)
+        double maxJump = SINGLE_SPIKE_HEIGHT_M;         // 12m by default
+        double cancelFactor = 0.75;                     // used to detect canceling jumps
+        int blendCount = Math.max(3, n / 50);          // number of points to blend at ends if needed
+
+        // 1) Fix interior points: if a point is an outlier relative to immediate neighbors, interpolate
+        for (int i = 1; i < n - 1; i++) {
+            double left = out[i - 1];
+            double curr = out[i];
+            double right = out[i + 1];
+
+            double jumpL = curr - left;
+            double jumpR = right - curr;
+
+            // case A: classic single-point spike (large up then large down or vice versa) -> interpolate
+            if (Math.abs(jumpL) > maxJump && Math.abs(jumpR) > maxJump) {
+                if (jumpL * jumpR < 0 && Math.abs(jumpL + jumpR) < (maxJump * cancelFactor)) {
+                    // interpolate by distance
+                    // use linear interpolation between neighbours by distance (if distances available)
+                    out[i] = (left + right) / 2.0;
+                    continue;
+                }
+            }
+
+            // case B: curr deviates strongly from median of small neighborhood -> replace by median
+            // build tiny window of up to 2 neighbors each side if available
+            int s = Math.max(0, i - 2);
+            int t = Math.min(n - 1, i + 2);
+            List<Double> vals = new ArrayList<>();
+            for (int k = s; k <= t; k++) vals.add(out[k]);
+            Collections.sort(vals);
+            double median = vals.get(vals.size() / 2);
+            if (Math.abs(curr - median) > maxJump) {
+                out[i] = median;
+            }
+        }
+
+        // 2) Fix first and last if they are absurd compared to neighbours
+        if (Math.abs(out[0] - out[1]) > maxJump) {
+            // Use median of first small window or simply set equal to next point
+            double medianStart = out[1];
+            if (n > 2) {
+                // median of first three points
+                double[] firstThree = new double[]{out[0], out[1], out[2]};
+                Arrays.sort(firstThree);
+                medianStart = firstThree[1];
+            }
+            out[0] = medianStart;
+        }
+
+        if (Math.abs(out[n - 1] - out[n - 2]) > maxJump) {
+            double medianEnd = out[n - 2];
+            if (n > 2) {
+                double[] lastThree = new double[]{out[n - 3], out[n - 2], out[n - 1]};
+                Arrays.sort(lastThree);
+                medianEnd = lastThree[1];
+            }
+            out[n - 1] = medianEnd;
+        }
+
+        // 3) Fix brutal jump between end and start (wrap-around) regardless of loop-ness
+        double wrapJump = Math.abs(out[n - 1] - out[0]);
+        if (wrapJump > maxJump) {
+            // blend last blendCount points with first blendCount points linearly
+            int bc = Math.min(blendCount, n / 4); // never blend too many points
+            for (int i = 0; i < bc; i++) {
+                double alpha = (double)(i + 1) / (bc + 1); // increases from small -> almost 1
+                int idxStart = i;
+                int idxEnd = n - bc + i;
+                double startVal = out[idxStart];
+                double endVal = out[idxEnd];
+
+                // target is a linear mix towards the neighbor so that end and start meet smoothly
+                double mixedStart = (1 - alpha) * startVal + alpha * endVal;
+                double mixedEnd = (1 - alpha) * endVal + alpha * startVal;
+
+                out[idxStart] = mixedStart;
+                out[idxEnd] = mixedEnd;
+            }
+        }
+
+        // 4) final sweep: clamp any remaining absurd adjacent jumps by local interpolation
+        for (int i = 1; i < n; i++) {
+            double prev = out[i - 1];
+            double curr = out[i];
+            if (Double.isNaN(curr) || Double.isInfinite(curr)) continue;
+            if (Math.abs(curr - prev) > maxJump * 2) {
+                // large stubborn jump -> interpolate across a tiny window
+                if (i < n - 1) {
+                    out[i] = (prev + out[i + 1]) / 2.0;
+                } else {
+                    out[i] = prev;
+                }
+            }
+        }
 
         return out;
     }
+
 
     public static double[] computeGainLoss(List<Double> elevations) {
         double gain = 0.0, loss = 0.0;
@@ -211,59 +327,62 @@ public class ElevationCleanerAdvanced {
         return out;
     }
 
-    /**
-     * Find wide plateau spikes: pattern up -> flat -> down close to start elev.
-     * Uses physical distance and rejects flattening if it would create an impossibly steep ramp.
-     */
     private static double[] fixPlateauSpikes(double[] e, double[] d) {
         int n = e.length;
         double[] out = e.clone();
 
-        for (int i = 1; i < n - 2; i++) {
+        int i = 1;
+        while (i < n - 3) {
             double startElev = out[i - 1];
             double currElev = out[i];
-            double jump = currElev - startElev;
+            double jumpUp = currElev - startElev;
 
-            if (Math.abs(jump) < PLATEAU_JUMP_THRESHOLD_M) continue;
+            // Only consider if there's a noticeable jump (up or down)
+            if (Math.abs(jumpUp) < PLATEAU_JUMP_THRESHOLD_M)
+            { i++; continue; }
 
-            // look for plateau region that stays near currElev
-            int j = i;
-            while (j < n - 1
-                    && Math.abs(out[j] - currElev) <= PLATEAU_FLAT_TOLERANCE_M
-                    && (d[j] - d[i]) <= MAX_PLATEAU_DISTANCE_M) {
+            // Look ahead for a region that stays relatively flat compared to current level
+            int j = i + 1;
+            double plateauRef = currElev;
+            while (j < n - 1) {
+                double horiz = d[j] - d[i];
+                if (horiz > MAX_PLATEAU_DISTANCE_M) break;
+                if (Math.abs(out[j] - plateauRef) > PLATEAU_FLAT_TOLERANCE_M * 1.5) break; // a bit more tolerant
                 j++;
             }
 
-            if (j >= n) continue;
+            if (j >= n - 1) break;
 
-            double afterElev = out[j]; // first sample after plateau-like flat
-            if (Math.abs(afterElev - startElev) > PLATEAU_RETURN_TOLERANCE_M) {
-                // didn't return near start elevation — not a plateau spike
+            double endElev = out[j];
+            double totalHoriz = d[j] - d[i - 1];
+            if (totalHoriz < MIN_FLATTEN_HORIZ_M) { i++; continue; }
+
+            // check if it roughly returns near the original baseline
+            double returnDiff = endElev - startElev;
+            if (Math.abs(returnDiff) > PLATEAU_RETURN_TOLERANCE_M * 1.5) {
+                // Not a symmetric plateau, maybe a real climb
+                i++;
                 continue;
             }
 
-            double startDist = d[i - 1];
-            double endDist = d[j];
-            double horiz = endDist - startDist;
-            if (horiz < MIN_FLATTEN_HORIZ_M) continue; // avoid tiny horizontals
-
-            // ensure flattening won't create too steep a slope
-            double potentialSlope = Math.abs(afterElev - startElev) / horiz;
-            if (potentialSlope > MAX_SLOPE_FOR_FLATTEN) {
-                // too steep if flattened — skip
+            // Check slope if flattened (avoid crazy ramps)
+            double potentialSlope = Math.abs(returnDiff) / totalHoriz;
+            if (potentialSlope > MAX_SLOPE_FOR_FLATTEN * 1.2) {
+                i++;
                 continue;
             }
 
-            // safe to flatten: interpolate linearly between startElev and afterElev for indices i..j-1
-            for (int k = i; k < j; k++) {
-                double t = (d[k] - startDist) / (horiz);
-                out[k] = startElev * (1 - t) + afterElev * t;
+            //Flatten plateau region smoothly between start and end
+            for (int k = i; k <= j; k++) {
+                double t = (d[k] - d[i - 1]) / totalHoriz;
+                out[k] = startElev * (1 - t) + endElev * t;
             }
 
-            // skip processed block
-            i = j;
+            //jump to the end of this plateau
+            i = j + 1;
         }
 
         return out;
     }
+
 }
