@@ -1,6 +1,7 @@
 package be.kuleuven.gt.grvlfinder;
 
 import android.app.AlertDialog;
+import android.app.Dialog;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
@@ -41,7 +42,7 @@ public class MainActivity extends BaseMapActivity {
     private ProgressBar progressBar;
 
     private Map<String, Integer> weights = new HashMap<>();
-    private WeatherAwareScoreCalculator scoreCalculator;
+    private MudAwareScoreCalculator scoreCalculator;
     private FilterManager filterManager;
     private RouteManager routeManager;
 
@@ -66,7 +67,7 @@ public class MainActivity extends BaseMapActivity {
     private Button favoritesButton, saveSegmentButton;
     private boolean isSavingFavorite = false;
 
-    private ElevationGraphView elevationGraphView;
+    private PremiumElevationGraphView elevationGraphView;
     private FrameLayout elevationGraphContainer;
     private ImageButton closeElevationGraphButton;
     private ProgressBar elevationGraphProgress;
@@ -74,12 +75,13 @@ public class MainActivity extends BaseMapActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        ElevationStorageManager.initialize(this);
         setContentView(R.layout.activity_main);
 
         initializeMap(findViewById(R.id.map));
 
         initializeWeights();
-        scoreCalculator = new WeatherAwareScoreCalculator(weights);
+        scoreCalculator = new MudAwareScoreCalculator(weights, this);
         filterManager = new FilterManager();
         routeManager = new RouteManager(map);
         bikeTypeManager = new BikeTypeManager(prefs);
@@ -125,6 +127,11 @@ public class MainActivity extends BaseMapActivity {
         weatherButton = findViewById(R.id.weatherButton);
         favoritesButton = findViewById(R.id.favoritesButton);
         saveSegmentButton = findViewById(R.id.saveSegmentButton);
+        Button mudAnalysisButton = findViewById(R.id.mudAnalysisButton);
+
+        if (mudAnalysisButton != null) {
+            mudAnalysisButton.setOnClickListener(v -> showMudAnalysisDialog());
+        }
 
         if (saveSegmentButton != null) {
             saveSegmentButton.setVisibility(View.GONE);
@@ -167,12 +174,11 @@ public class MainActivity extends BaseMapActivity {
         closeElevationGraphButton = findViewById(R.id.closeElevationGraphButton);
         elevationGraphProgress = findViewById(R.id.elevationGraphProgress);
 
-        // Set up close button
         if (closeElevationGraphButton != null) {
             closeElevationGraphButton.setOnClickListener(v -> hideElevationGraph());
         }
 
-        // Connect elevation graph to route manager
+        // Connect premium elevation graph to route manager
         if (routeManager != null && elevationGraphView != null) {
             routeManager.setElevationGraphView(elevationGraphView);
         }
@@ -356,17 +362,17 @@ public class MainActivity extends BaseMapActivity {
         switch (currentType) {
             case RACE_ROAD:
                 return bikeTypeManager.shouldFetchElevationData() ?
-                        "Searching for roads with elevation analysis..." : "Searching for roads...";
+                        "Loading roads with fast elevation analysis..." : "Searching for roads...";
             case GRAVEL_BIKE:
                 return bikeTypeManager.shouldFetchElevationData() ?
-                        "Searching for gravel roads with elevation analysis..." : "Searching for gravel roads...";
+                        "Loading gravel roads with fast elevation analysis..." : "Searching for gravel roads...";
             case RACE_BIKEPACKING:
-                return "Searching for touring routes with elevation analysis...";
+                return "Loading touring routes with fast elevation analysis...";
             case GRAVEL_BIKEPACKING:
-                return "Searching for adventure routes with elevation analysis...";
+                return "Loading adventure routes with fast elevation analysis...";
             case CUSTOM:
                 return bikeTypeManager.shouldFetchElevationData() ?
-                        "Searching with custom criteria and elevation analysis..." : "Searching with custom criteria...";
+                        "Loading with custom criteria and fast elevation analysis..." : "Searching with custom criteria...";
             default:
                 return "Searching...";
         }
@@ -407,11 +413,13 @@ public class MainActivity extends BaseMapActivity {
 
         // Show elevation stats if available
         if (elevationGraphView != null) {
-            ElevationGraphView.ElevationStats stats = elevationGraphView.getStats();
+            PremiumElevationGraphView.ElevationStats stats = elevationGraphView.getStats();
             if (stats != null) {
                 Toast.makeText(this,
-                        String.format("Route stats: ↗ %.0fm ↘ %.0fm",
-                                stats.elevationGain, stats.elevationLoss),
+                        String.format("Route stats: ↗ %.0fm ↘ %.0fm (%.1fkm)",
+                                stats.elevationGain, stats.elevationLoss,
+                                routeManager.getDrawnRoute().size() > 1 ?
+                                        calculateRouteDistance(routeManager.getDrawnRoute()) / 1000.0 : 0),
                         Toast.LENGTH_LONG).show();
             }
         }
@@ -508,6 +516,14 @@ public class MainActivity extends BaseMapActivity {
         dialog.show();
     }
 
+    private double calculateRouteDistance(List<GeoPoint> route) {
+        double distance = 0;
+        for (int i = 1; i < route.size(); i++) {
+            distance += route.get(i-1).distanceToAsDouble(route.get(i));
+        }
+        return distance;
+    }
+
     private void toggleElevationGraphVisibility() {
         if (elevationGraphContainer != null) {
             if (elevationGraphContainer.getVisibility() == View.VISIBLE) {
@@ -544,6 +560,7 @@ public class MainActivity extends BaseMapActivity {
             // FIXED: Don't show dialog when selecting for favorites or when in drawing mode
             if (!isDrawingRoute && !isSavingFavorite && !favoriteSegmentManager.isInSelectingMode()) {
                 pl.setOnClickListener((polyline, mapView, eventPos) -> {
+                    // Show enhanced dialog directly (no more popup)
                     EnhancedPolylineDetailsDialog.show(MainActivity.this, pr, scoreCalculator);
                     return true;
                 });
@@ -555,6 +572,11 @@ public class MainActivity extends BaseMapActivity {
             currentPolylines.add(pl);
         }
         map.invalidate();
+    }
+
+    private void showRoadDetailsWithMudOption(PolylineResult road) {
+        // Simply show the enhanced dialog - it now has the mud analysis button built in
+        EnhancedPolylineDetailsDialog.show(this, road, scoreCalculator);
     }
 
     private void initializeWeights() {
@@ -799,6 +821,7 @@ public class MainActivity extends BaseMapActivity {
 
         fetchWeatherForCurrentViewport();
 
+        // ADD "this" AS LAST PARAMETER HERE:
         OverpassService.fetchData(bbox, scoreCalculator, bikeTypeManager, new OverpassService.OverpassCallback() {
             @Override
             public void onPreExecute() {
@@ -830,7 +853,7 @@ public class MainActivity extends BaseMapActivity {
                 progressBar.setVisibility(View.GONE);
                 Toast.makeText(MainActivity.this, "Error: " + error, Toast.LENGTH_LONG).show();
             }
-        });
+        }, this);  // <-- ADD THIS PARAMETER (the context)
     }
 
     private boolean shouldRefetchWeather(GeoPoint currentLocation) {
@@ -1545,5 +1568,71 @@ public class MainActivity extends BaseMapActivity {
     private int dpToPx(int dp) {
         float density = getResources().getDisplayMetrics().density;
         return Math.round(dp * density);
+    }
+
+    /**
+     * Show mud analysis for a specific road segment
+     */
+    private void showMudAnalysisDialog() {
+        if (locationOverlay == null || locationOverlay.getMyLocation() == null) {
+            Toast.makeText(this, "Waiting for location...", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        GeoPoint location = locationOverlay.getMyLocation();
+
+        // Show loading dialog
+        Dialog loadingDialog = MudAnalysisDialog.showLoading(this);
+
+        // Perform analysis
+        scoreCalculator.analyzeMudRisk(location, 0.0,
+                new MudAwareScoreCalculator.MudAnalysisCallback() {
+                    @Override
+                    public void onAnalysisComplete(MudIndexCalculator.MudAnalysis analysis) {
+                        loadingDialog.dismiss();
+                        MudAnalysisDialog.show(MainActivity.this, analysis);
+                    }
+
+                    @Override
+                    public void onError(String error) {
+                        loadingDialog.dismiss();
+                        Toast.makeText(MainActivity.this,
+                                "Mud analysis failed: " + error,
+                                Toast.LENGTH_LONG).show();
+                    }
+                });
+    }
+
+    /**
+     * Analyze mud risk for a specific road segment when clicked
+     */
+    private void analyzeRoadMudRisk(PolylineResult road) {
+        if (road.getPoints() == null || road.getPoints().isEmpty()) {
+            Toast.makeText(this, "No road data available", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        GeoPoint midpoint = road.getPoints().get(road.getPoints().size() / 2);
+        double slope = road.getMaxSlopePercent();
+        if (slope < 0) slope = 0.0;
+
+        Dialog loadingDialog = MudAnalysisDialog.showLoading(this);
+
+        scoreCalculator.analyzeMudRisk(midpoint, slope,
+                new MudAwareScoreCalculator.MudAnalysisCallback() {
+                    @Override
+                    public void onAnalysisComplete(MudIndexCalculator.MudAnalysis analysis) {
+                        loadingDialog.dismiss();
+                        MudAnalysisDialog.show(MainActivity.this, analysis);
+                    }
+
+                    @Override
+                    public void onError(String error) {
+                        loadingDialog.dismiss();
+                        Toast.makeText(MainActivity.this,
+                                "Analysis failed: " + error,
+                                Toast.LENGTH_LONG).show();
+                    }
+                });
     }
 }

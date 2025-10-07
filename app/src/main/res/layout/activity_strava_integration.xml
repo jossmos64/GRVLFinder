@@ -1,123 +1,307 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:padding="16dp"
     android:background="#f2ead7">
 
-    <!-- Header -->
-
-    <TextView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="20dp"
-        android:layout_marginBottom="16dp"
-        android:gravity="center"
-        android:text="Strava Integration"
-        android:textColor="#475e41"
-        android:textSize="24sp"
-        android:textStyle="bold"
-        android:fontFamily="@font/baloo_bhaina"/>
-
-    <ImageView
-        android:layout_width="wrap_content"
-        android:layout_height="80dp"
-        android:src="@drawable/strava"
-        android:layout_marginBottom="16dp" />
-
-
-    <!-- Status Text -->
-    <TextView
-        android:id="@+id/statusText"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="Not connected to Strava"
-        android:textSize="16sp"
-        android:textColor="#666"
-        android:gravity="center"
-        android:layout_marginBottom="16dp"
-        android:padding="12dp" />
-
-    <!-- Button Container -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:layout_marginBottom="16dp">
+        android:orientation="vertical"
+        android:padding="16dp">
 
-        <Button
-            android:id="@+id/loginButton"
-            android:layout_width="0dp"
+        <!-- Header -->
+        <TextView
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="Login to Strava"
-            android:textColor="@android:color/white"
-            android:backgroundTint="#FC4C02"
-            android:layout_marginEnd="8dp" />
+            android:layout_marginTop="20dp"
+            android:layout_marginBottom="16dp"
+            android:gravity="center"
+            android:text="Strava Integration"
+            android:textColor="#475e41"
+            android:textSize="24sp"
+            android:textStyle="bold"
+            android:fontFamily="@font/baloo_bhaina"/>
 
-        <Button
-            android:id="@+id/logoutButton"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:backgroundTint="#d0b58a"
-            android:textColor="@android:color/white"
-            android:visibility="gone"
-            android:text="Logout from Strava"
-            android:layout_marginEnd="8dp" />
+        <!-- Strava Logo -->
+        <ImageView
+            android:layout_width="wrap_content"
+            android:layout_height="80dp"
+            android:src="@drawable/strava"
+            android:layout_gravity="center"
+            android:layout_marginBottom="8dp" />
 
-        <Button
-            android:id="@+id/refreshButton"
-            android:layout_width="0dp"
+        <!-- COMPLIANCE: Required Strava Attribution -->
+        <TextView
+            android:id="@+id/stravaAttributionText"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:backgroundTint="#d0b58a"
-            android:textColor="@android:color/white"
-            android:text="Refresh Routes"
+            android:layout_gravity="center"
+            android:text="Powered by Strava"
+            android:textSize="14sp"
+            android:textColor="#FC4C02"
+            android:textStyle="bold"
+            android:padding="8dp"
+            android:clickable="true"
+            android:focusable="true"
+            android:background="?attr/selectableItemBackground"
+            android:layout_marginBottom="16dp" />
+
+        <!-- UPDATED: Privacy & Terms Notice with fancy dialog trigger -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:background="#FFF3E0"
+            android:padding="12dp"
+            android:layout_marginBottom="16dp">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="ℹ️ About This Integration"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:textColor="#E65100"
+                android:layout_marginBottom="8dp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="This app analyzes your Strava routes to help find suitable gravel cycling roads. We never share your data with third parties."
+                android:textSize="12sp"
+                android:textColor="#5D4037"
+                android:layout_marginBottom="8dp" />
+
+            <TextView
+                android:id="@+id/complianceNoticeText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="View Privacy &amp; Terms"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                android:textColor="#FC4C02"
+                android:clickable="true"
+                android:focusable="true"
+                android:background="?attr/selectableItemBackground"
+                android:padding="8dp" />
+        </LinearLayout>
+
+        <!-- Status Text -->
+        <TextView
+            android:id="@+id/statusText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Not connected to Strava"
+            android:textSize="16sp"
+            android:textColor="#666"
+            android:gravity="center"
+            android:layout_marginBottom="16dp"
+            android:padding="12dp"
+            android:minHeight="100dp" />
+
+        <!-- UPDATED: Button Container with better styling -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginBottom="16dp"
+            android:weightSum="3">
+
+            <!-- Connect Button - Full width when not authenticated -->
+            <Button
+                android:id="@+id/loginButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="3"
+                android:text="🔗 Connect to Strava"
+                android:textColor="@android:color/white"
+                android:backgroundTint="#FC4C02"
+                android:textSize="15sp"
+                android:textStyle="bold"
+                android:paddingTop="14dp"
+                android:paddingBottom="14dp" />
+
+            <!-- Logout Button - Gray when authenticated -->
+            <Button
+                android:id="@+id/logoutButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:backgroundTint="#999999"
+                android:textColor="@android:color/white"
+                android:visibility="gone"
+                android:text="Logout"
+                android:layout_marginEnd="8dp"
+                android:textSize="13sp"
+                android:paddingTop="14dp"
+                android:paddingBottom="14dp" />
+
+            <!-- Refresh Button - Attractive styling -->
+            <Button
+                android:id="@+id/refreshButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="2"
+                android:backgroundTint="#4CAF50"
+                android:textColor="@android:color/white"
+                android:text="🔄 Refresh Routes"
+                android:visibility="gone"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:paddingTop="14dp"
+                android:paddingBottom="14dp" />
+
+        </LinearLayout>
+
+        <!-- Progress Bar -->
+        <ProgressBar
+            android:id="@+id/progressBar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="16dp"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:indeterminate="true"
             android:visibility="gone" />
+
+        <!-- Routes List Section -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:background="#FFFFFF"
+            android:padding="12dp"
+            android:layout_marginBottom="16dp">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Your Strava Routes"
+                android:textSize="18sp"
+                android:textStyle="bold"
+                android:textColor="#475e41"
+                android:layout_marginBottom="8dp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Tap any route to analyze its suitability for gravel cycling"
+                android:textSize="12sp"
+                android:textColor="#666666"
+                android:layout_marginBottom="12dp" />
+
+            <ListView
+                android:id="@+id/routesListView"
+                android:layout_width="match_parent"
+                android:layout_height="300dp"
+                android:background="@android:color/white"
+                android:divider="#ddd"
+                android:dividerHeight="1dp"
+                android:textColor="#000000" />
+        </LinearLayout>
+
+        <!-- COMPLIANCE: Additional Attribution and Disclaimers -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:background="#E8F5E9"
+            android:padding="12dp"
+            android:layout_marginBottom="16dp">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="✓ Compliance &amp; Attribution"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:textColor="#2E7D32"
+                android:layout_marginBottom="8dp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="• This app is not affiliated with or endorsed by Strava\n• We complement Strava by adding gravel road analysis\n• Your data is cached locally for up to 7 days for performance\n• You control your data and can disconnect anytime\n• Route data comes from Strava via their official API\n• Route creation requires Strava Premium subscription"
+                android:textSize="11sp"
+                android:textColor="#1B5E20"
+                android:lineSpacingMultiplier="1.3" />
+        </LinearLayout>
+
+        <!-- Back Button -->
+        <Button
+            android:id="@+id/backButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Back to App"
+            android:layout_marginTop="8dp"
+            android:backgroundTint="#475e41"
+            android:textColor="@android:color/white"
+            android:paddingTop="14dp"
+            android:paddingBottom="14dp" />
+
+        <!-- Footer with Links -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center"
+            android:layout_marginTop="16dp"
+            android:layout_marginBottom="16dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Strava Terms"
+                android:textSize="11sp"
+                android:textColor="#FC4C02"
+                android:textStyle="bold"
+                android:clickable="true"
+                android:focusable="true"
+                android:background="?attr/selectableItemBackground"
+                android:padding="8dp"
+                android:onClick="openStravaTerms" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text=" | "
+                android:textSize="11sp"
+                android:textColor="#999999" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Strava Privacy"
+                android:textSize="11sp"
+                android:textColor="#FC4C02"
+                android:textStyle="bold"
+                android:clickable="true"
+                android:focusable="true"
+                android:background="?attr/selectableItemBackground"
+                android:padding="8dp"
+                android:onClick="openStravaPrivacy" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text=" | "
+                android:textSize="11sp"
+                android:textColor="#999999" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Strava API"
+                android:textSize="11sp"
+                android:textColor="#FC4C02"
+                android:textStyle="bold"
+                android:clickable="true"
+                android:focusable="true"
+                android:background="?attr/selectableItemBackground"
+                android:padding="8dp"
+                android:onClick="openStravaAPI" />
+        </LinearLayout>
 
     </LinearLayout>
 
-    <!-- Progress Bar -->
-    <ProgressBar
-        android:id="@+id/progressBar"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="16dp"
-        style="?android:attr/progressBarStyleHorizontal"
-        android:indeterminate="true"
-        android:visibility="gone" />
-
-    <!-- Routes List -->
-    <TextView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="Your Public Strava Routes:"
-        android:textSize="18sp"
-        android:textStyle="bold"
-        android:textColor="#475e41"
-        android:layout_marginBottom="8dp" />
-
-    <ListView
-        android:id="@+id/routesListView"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:background="@android:color/white"
-        android:divider="#ddd"
-        android:dividerHeight="1dp"
-        android:textColor="#000000"
-        android:padding="8dp" />
-
-    <!-- Back Button -->
-    <Button
-        android:id="@+id/backButton"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="Back"
-        android:layout_marginTop="16dp"
-        android:backgroundTint="#d0b58a"
-        android:textColor="@android:color/white" />
-
-</LinearLayout>
+</ScrollView>

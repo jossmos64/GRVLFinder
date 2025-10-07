@@ -70,8 +70,8 @@ public class LegalAcceptanceActivity extends AppCompatActivity {
                 .putBoolean(KEY_LEGAL_ACCEPTED, true)
                 .apply();
 
-        // Legal accepted - now go to main app
-        Intent intent = new Intent(this, MainActivity.class);
+        // Legal accepted - now go to Elevation Setup screen
+        Intent intent = new Intent(this, ElevationSetupActivity.class);
         startActivity(intent);
         finish();
     }

@@ -20,11 +20,83 @@ public class ScoreCalculator {
     }
 
     public int calculateScore(Map<String, String> tags, List<GeoPoint> points) {
+        // CRITICAL: Check for disqualifying tags first - return 0 immediately
+        if (shouldDisqualifyRoad(tags)) {
+            return 0;
+        }
+
         // Use bike type manager weights if available, otherwise fall back to instance weights
         Map<String, Integer> currentWeights = (bikeTypeManager != null) ?
                 bikeTypeManager.getCurrentWeights() : weights;
 
         return calculateScoreWithWeights(tags, points, currentWeights);
+    }
+
+    /**
+     * Check if a road should be automatically disqualified (score = 0)
+     * This includes private roads, no visibility trails, and other inaccessible routes
+     */
+    private boolean shouldDisqualifyRoad(Map<String, String> tags) {
+        if (tags == null) return false;
+
+        // Check for private access
+        String access = tags.get("access");
+        if (access != null) {
+            String accessLower = access.toLowerCase();
+            if (accessLower.equals("private") ||
+                    accessLower.equals("no") ||
+                    accessLower.equals("permissive") ||
+                    accessLower.equals("customers") ||
+                    accessLower.equals("delivery")) {
+                Log.d(TAG, "Disqualifying road: access=" + access);
+                return true;
+            }
+        }
+
+        // Check for trail visibility
+        String trailVisibility = tags.get("trail_visibility");
+        if (trailVisibility != null) {
+            String visibilityLower = trailVisibility.toLowerCase();
+            if (visibilityLower.equals("no") ||
+                    visibilityLower.equals("horrible") ||
+                    visibilityLower.equals("bad")) {
+                Log.d(TAG, "Disqualifying road: trail_visibility=" + trailVisibility);
+                return true;
+            }
+        }
+
+        // Check for motor vehicle only roads
+        String motorVehicle = tags.get("motor_vehicle");
+        if (motorVehicle != null && motorVehicle.toLowerCase().equals("only")) {
+            Log.d(TAG, "Disqualifying road: motor_vehicle=only");
+            return true;
+        }
+
+        String bicycle = tags.get("bicycle");
+
+        // Check for highway types that should be excluded
+        String highway = tags.get("highway");
+        if (highway != null) {
+            String highwayLower = highway.toLowerCase();
+            if (highwayLower.equals("motorway") ||
+                    highwayLower.equals("motorway_link") ||
+                    highwayLower.equals("trunk") ||
+                    highwayLower.equals("proposed") ||
+                    highwayLower.equals("construction")) {
+                Log.d(TAG, "Disqualifying road: highway=" + highway);
+                return true;
+            }
+        }
+
+        // Check for footway/pedestrian only (unless specifically allows bicycles)
+        if (highway != null && (highway.equals("footway") || highway.equals("pedestrian"))) {
+            if (bicycle == null || !bicycle.toLowerCase().equals("yes")) {
+                Log.d(TAG, "Disqualifying road: pedestrian/footway without bicycle=yes");
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private int calculateScoreWithWeights(Map<String, String> tags, List<GeoPoint> points,
@@ -57,6 +129,11 @@ public class ScoreCalculator {
     }
 
     public int calculateScoreWithSlope(Map<String, String> tags, List<GeoPoint> points, double maxSlopePercent) {
+        // CRITICAL: Check for disqualifying tags first - return 0 immediately
+        if (shouldDisqualifyRoad(tags)) {
+            return 0;
+        }
+
         // Use bike type manager weights if available
         Map<String, Integer> currentWeights = (bikeTypeManager != null) ?
                 bikeTypeManager.getCurrentWeights() : weights;
@@ -126,7 +203,7 @@ public class ScoreCalculator {
         if (bicycle == null) return 0;
         switch (bicycle.toLowerCase()) {
             case "yes": case "designated": return weight;
-            case "no": return -2 * weight;
+            case "no": return -2 * weight; // Note: bicycle=no roads are already disqualified above
             default: return 0;
         }
     }

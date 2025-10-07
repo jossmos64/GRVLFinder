@@ -11,6 +11,7 @@ public class SplashActivity extends AppCompatActivity {
     private static final String PREFS_NAME = "grvlPrefs";
     private static final String KEY_FIRST_LAUNCH = "firstLaunch";
     private static final String KEY_LEGAL_ACCEPTED = "legalAccepted";
+    private static final String KEY_ELEVATION_SETUP_COMPLETE = "elevationSetupComplete";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -18,16 +19,17 @@ public class SplashActivity extends AppCompatActivity {
 
         SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
         boolean isFirstLaunch = prefs.getBoolean(KEY_FIRST_LAUNCH, true);
-        boolean legalAccepted = prefs.getBoolean(KEY_LEGAL_ACCEPTED, false);
+        boolean isLegalAccepted = prefs.getBoolean(KEY_LEGAL_ACCEPTED, false);
+        boolean elevationSetupComplete = prefs.getBoolean(KEY_ELEVATION_SETUP_COMPLETE, false);
 
-        // Check if this is a returning user who has already accepted legal terms
-        if (!isFirstLaunch && legalAccepted) {
-            // Returning user - go directly to MainActivity
+        // Check where to route the user
+        if (!isFirstLaunch && isLegalAccepted && elevationSetupComplete) {
+            // Returning user who has completed all setup - go directly to MainActivity
             startMainActivity();
             return;
         }
 
-        // First time user - show splash screen
+        // First time user or incomplete setup - show splash screen
         setContentView(R.layout.activity_splash);
 
         Button btnGo = findViewById(R.id.goButton);

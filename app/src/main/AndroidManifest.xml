@@ -53,6 +53,12 @@
             android:screenOrientation="portrait"
             android:exported="false" />
 
+        <activity
+            android:name=".ElevationSetupActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.GrvlFinder" />
+
         <!-- FLOW: 4. Main Activity (After legal acceptance) -->
         <activity
             android:name=".MainActivity"

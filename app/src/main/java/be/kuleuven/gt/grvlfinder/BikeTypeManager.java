@@ -9,7 +9,7 @@ public class BikeTypeManager {
     private BikeType currentBikeType = BikeType.GRAVEL_BIKE; // Default
     private SharedPreferences prefs;
     private Map<String, Integer> customWeights = new HashMap<>();
-    private boolean elevationDataEnabled = false; // Default disabled otherwise its slow by default
+    private boolean elevationDataEnabled = true; // Default disabled otherwise its slow by default
 
     public BikeTypeManager(SharedPreferences prefs) {
         this.prefs = prefs;

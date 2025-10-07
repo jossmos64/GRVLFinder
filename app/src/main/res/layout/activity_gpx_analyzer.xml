@@ -19,8 +19,8 @@
             android:id="@+id/backButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:backgroundTint="#d0b58a"
-            android:text="←"
+            android:backgroundTint="#475e41"
+            android:text="Back"
             android:textColor="@color/white"
             android:textSize="18sp" />
 
