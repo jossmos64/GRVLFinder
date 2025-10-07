@@ -1,5 +1,6 @@
 package be.kuleuven.gt.grvlfinder;
 
+import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
@@ -36,7 +37,8 @@ public class OverpassService {
     }
 
     public static void fetchData(BoundingBox bbox, ScoreCalculator scoreCalculator,
-                                 BikeTypeManager bikeTypeManager, OverpassCallback callback) {
+                                 BikeTypeManager bikeTypeManager, OverpassCallback callback,
+                                 Context context) {
         Handler mainHandler = new Handler(Looper.getMainLooper());
 
         if (callback != null) {
@@ -63,10 +65,11 @@ public class OverpassService {
                         bikeTypeManager.shouldFetchElevationData();
 
                 if (shouldFetchElevation) {
-                    Log.d(TAG, "Fetching elevation data for current bike mode...");
+                    Log.d(TAG, "Fetching elevation data using offline SRTM tiles...");
 
-                    // Add slope data using strategic elevation sampling
-                    ElevationService.addSlopeDataToRoads(results, new ElevationService.RoadElevationCallback() {
+                    // Use hybrid elevation service (offline SRTM data)
+                    HybridElevationService hybridService = new HybridElevationService(context);
+                    hybridService.addSlopeDataToRoads(results, new ElevationService.RoadElevationCallback() {
                         @Override
                         public void onSuccess(List<PolylineResult> updatedResults) {
                             Log.d(TAG, "Recalculating scores with accurate slope data...");
@@ -221,7 +224,7 @@ public class OverpassService {
 
             if (points.size() < 2) continue;
 
-            // Set initial elevation to 0 - will be updated by ElevationService
+            // Set initial elevation to 0 - will be updated by HybridElevationService
             for (GeoPoint point : points) {
                 point.setAltitude(0.0);
             }

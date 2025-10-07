@@ -191,7 +191,7 @@
             </LinearLayout>
 
             <!-- The actual elevation graph view -->
-            <be.kuleuven.gt.grvlfinder.ElevationGraphView
+            <be.kuleuven.gt.grvlfinder.PremiumElevationGraphView
                 android:id="@+id/elevationGraphView"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -271,7 +271,7 @@
         android:layout_height="wrap_content"
         android:visibility="gone"
         android:layout_gravity="top|center_horizontal"
-        android:layout_marginTop="150dp" />
+        android:layout_marginTop="400dp" />
 
     <!-- Legend Container (Weather indicator will be added here programmatically) -->
     <LinearLayout

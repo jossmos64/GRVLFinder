@@ -596,7 +596,7 @@ public class ElevationGraphView extends View {
         double elevationLoss = gainLoss[1];
 
         String statsText = String.format(Locale.US,
-                "↗ %.0fm  ↘ %.0fm  Max: %.0fm  Min: %.0fm",
+                "â†— %.0fm  â†˜ %.0fm  Max: %.0fm  Min: %.0fm",
                 elevationGain, elevationLoss, maxElevation, minElevation);
 
         float textWidth = textPaint.measureText(statsText);
