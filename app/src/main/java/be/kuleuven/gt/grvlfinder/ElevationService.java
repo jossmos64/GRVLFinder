@@ -179,6 +179,9 @@ public class ElevationService {
             return;
         }
 
+        // DEBUG: Check what elevations we got
+        Log.d(TAG, "Setting altitudes. Sampled elevations: " + sampledElevations);
+
         // For each road point, find nearest sampled point and use its elevation
         for (GeoPoint roadPoint : roadPoints) {
             double minDist = Double.MAX_VALUE;
@@ -196,7 +199,12 @@ public class ElevationService {
             roadPoint.setAltitude(closestElevation);
         }
 
-        Log.d(TAG, "Set altitude on " + roadPoints.size() + " points");
+        // DEBUG: Verify altitudes were set
+        int nonZero = 0;
+        for (GeoPoint p : roadPoints) {
+            if (p.getAltitude() != 0.0) nonZero++;
+        }
+        Log.d(TAG, "Set altitude on " + roadPoints.size() + " points (" + nonZero + " non-zero)");
     }
 
     private static RoadElevationRequest createElevationRequest(PolylineResult road, int roadIndex) {
@@ -427,4 +435,6 @@ public class ElevationService {
         List<GeoPoint> elevationPoints;
         List<Double> segmentDistances;
     }
+
+
 }

@@ -191,7 +191,7 @@
             </LinearLayout>
 
             <!-- The actual elevation graph view -->
-            <be.kuleuven.gt.grvlfinder.ElevationGraphView
+            <be.kuleuven.gt.grvlfinder.PremiumElevationGraphView
                 android:id="@+id/elevationGraphView"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"

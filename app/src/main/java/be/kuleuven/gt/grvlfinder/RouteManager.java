@@ -22,7 +22,7 @@ public class RouteManager {
     private ScoreCalculator scoreCalculator;
     private Context context;
     private RoadNetwork roadNetwork;
-    private ElevationGraphView elevationGraphView;
+    private PremiumElevationGraphView elevationGraphView; // Updated to premium version
     private RouteElevationUpdateListener elevationUpdateListener;
 
     public interface RouteElevationUpdateListener {
@@ -39,7 +39,7 @@ public class RouteManager {
         this.scoreCalculator = scoreCalculator;
     }
 
-    public void setElevationGraphView(ElevationGraphView elevationGraphView) {
+    public void setElevationGraphView(PremiumElevationGraphView elevationGraphView) {
         this.elevationGraphView = elevationGraphView;
     }
 
@@ -81,9 +81,13 @@ public class RouteManager {
         fetchElevationForNewSegment();
     }
 
+    /**
+     * Fast elevation fetching for drawn routes
+     */
     private void fetchElevationForNewSegment() {
         if (drawnRoute.isEmpty()) return;
 
+        // Check if route already has elevation
         boolean hasElevation = false;
         for (GeoPoint point : drawnRoute) {
             if (point.getAltitude() != 0.0) {
@@ -97,27 +101,24 @@ public class RouteManager {
             return;
         }
 
-        Log.d(TAG, "Fetching elevation data for drawn route...");
+        Log.d(TAG, "Ã¢Å¡Â¡ Fetching elevation data for drawn route...");
 
-        List<GeoPoint> sampledPoints = sampleRouteForElevation(drawnRoute, 50);
-
-        PolylineResult dummyRoad = new PolylineResult(sampledPoints, 0, new HashMap<>());
+        // Create dummy road for fast elevation service
+        PolylineResult dummyRoad = new PolylineResult(new ArrayList<>(drawnRoute), 0, new HashMap<>());
         List<PolylineResult> roads = new ArrayList<>();
         roads.add(dummyRoad);
 
+        // Use fast elevation service
         ElevationService.addSlopeDataToRoads(roads, new ElevationService.RoadElevationCallback() {
             @Override
             public void onSuccess(List<PolylineResult> updatedResults) {
-                Log.d(TAG, "Elevation data fetched successfully");
-
-                List<GeoPoint> sampledWithElevation = updatedResults.get(0).getPoints();
-                interpolateElevationToRoute(drawnRoute, sampledWithElevation);
+                // Copy elevations back to drawn route
+                List<GeoPoint> updatedPoints = updatedResults.get(0).getPoints();
+                for (int i = 0; i < Math.min(drawnRoute.size(), updatedPoints.size()); i++) {
+                    drawnRoute.get(i).setAltitude(updatedPoints.get(i).getAltitude());
+                }
 
                 updateElevationGraph();
-
-                if (elevationUpdateListener != null) {
-                    elevationUpdateListener.onRouteElevationUpdated(new ArrayList<>(drawnRoute));
-                }
             }
 
             @Override
@@ -128,68 +129,16 @@ public class RouteManager {
         });
     }
 
-    private List<GeoPoint> sampleRouteForElevation(List<GeoPoint> route, int maxPoints) {
-        if (route.size() <= maxPoints) {
-            return new ArrayList<>(route);
-        }
-
-        List<GeoPoint> sampled = new ArrayList<>();
-        sampled.add(route.get(0));
-
-        double totalDistance = 0;
-        for (int i = 1; i < route.size(); i++) {
-            totalDistance += route.get(i - 1).distanceToAsDouble(route.get(i));
-        }
-
-        double sampleInterval = totalDistance / (maxPoints - 1);
-        double accumulatedDistance = 0;
-        double nextSampleDistance = sampleInterval;
-
-        for (int i = 1; i < route.size(); i++) {
-            GeoPoint prev = route.get(i - 1);
-            GeoPoint curr = route.get(i);
-            double segmentDist = prev.distanceToAsDouble(curr);
-            accumulatedDistance += segmentDist;
-
-            if (accumulatedDistance >= nextSampleDistance && sampled.size() < maxPoints - 1) {
-                sampled.add(curr);
-                nextSampleDistance += sampleInterval;
-            }
-        }
-
-        if (!sampled.contains(route.get(route.size() - 1))) {
-            sampled.add(route.get(route.size() - 1));
-        }
-
-        return sampled;
-    }
-
-    private void interpolateElevationToRoute(List<GeoPoint> route, List<GeoPoint> sampledWithElevation) {
-        for (GeoPoint routePoint : route) {
-            double minDist = Double.MAX_VALUE;
-            GeoPoint nearestSampled = null;
-
-            for (GeoPoint sampled : sampledWithElevation) {
-                double dist = routePoint.distanceToAsDouble(sampled);
-                if (dist < minDist) {
-                    minDist = dist;
-                    nearestSampled = sampled;
-                }
-            }
-
-            if (nearestSampled != null && nearestSampled.getAltitude() != 0.0) {
-                routePoint.setAltitude(nearestSampled.getAltitude());
-            }
-        }
-    }
-
     /**
-     * ENHANCED: Update elevation graph with road quality information
+     * Update elevation graph with premium visualization
      */
     private void updateElevationGraph() {
         if (elevationGraphView != null && !drawnRoute.isEmpty()) {
-            // Pass both route and road quality data
-            elevationGraphView.updateRoute(new ArrayList<>(drawnRoute), lastResults);
+            if (lastResults != null && !lastResults.isEmpty()) {
+                elevationGraphView.updateRoute(new ArrayList<>(drawnRoute), lastResults);
+            } else {
+                elevationGraphView.updateRoute(new ArrayList<>(drawnRoute));
+            }
         }
     }
 

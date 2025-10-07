@@ -66,7 +66,7 @@ public class MainActivity extends BaseMapActivity {
     private Button favoritesButton, saveSegmentButton;
     private boolean isSavingFavorite = false;
 
-    private ElevationGraphView elevationGraphView;
+    private PremiumElevationGraphView elevationGraphView;
     private FrameLayout elevationGraphContainer;
     private ImageButton closeElevationGraphButton;
     private ProgressBar elevationGraphProgress;
@@ -167,12 +167,11 @@ public class MainActivity extends BaseMapActivity {
         closeElevationGraphButton = findViewById(R.id.closeElevationGraphButton);
         elevationGraphProgress = findViewById(R.id.elevationGraphProgress);
 
-        // Set up close button
         if (closeElevationGraphButton != null) {
             closeElevationGraphButton.setOnClickListener(v -> hideElevationGraph());
         }
 
-        // Connect elevation graph to route manager
+        // Connect premium elevation graph to route manager
         if (routeManager != null && elevationGraphView != null) {
             routeManager.setElevationGraphView(elevationGraphView);
         }
@@ -356,17 +355,17 @@ public class MainActivity extends BaseMapActivity {
         switch (currentType) {
             case RACE_ROAD:
                 return bikeTypeManager.shouldFetchElevationData() ?
-                        "Searching for roads with elevation analysis..." : "Searching for roads...";
+                        "Loading roads with fast elevation analysis..." : "Searching for roads...";
             case GRAVEL_BIKE:
                 return bikeTypeManager.shouldFetchElevationData() ?
-                        "Searching for gravel roads with elevation analysis..." : "Searching for gravel roads...";
+                        "Loading gravel roads with fast elevation analysis..." : "Searching for gravel roads...";
             case RACE_BIKEPACKING:
-                return "Searching for touring routes with elevation analysis...";
+                return "Loading touring routes with fast elevation analysis...";
             case GRAVEL_BIKEPACKING:
-                return "Searching for adventure routes with elevation analysis...";
+                return "Loading adventure routes with fast elevation analysis...";
             case CUSTOM:
                 return bikeTypeManager.shouldFetchElevationData() ?
-                        "Searching with custom criteria and elevation analysis..." : "Searching with custom criteria...";
+                        "Loading with custom criteria and fast elevation analysis..." : "Searching with custom criteria...";
             default:
                 return "Searching...";
         }
@@ -407,11 +406,13 @@ public class MainActivity extends BaseMapActivity {
 
         // Show elevation stats if available
         if (elevationGraphView != null) {
-            ElevationGraphView.ElevationStats stats = elevationGraphView.getStats();
+            PremiumElevationGraphView.ElevationStats stats = elevationGraphView.getStats();
             if (stats != null) {
                 Toast.makeText(this,
-                        String.format("Route stats: ↗ %.0fm ↘ %.0fm",
-                                stats.elevationGain, stats.elevationLoss),
+                        String.format("Route stats: ↗ %.0fm ↘ %.0fm (%.1fkm)",
+                                stats.elevationGain, stats.elevationLoss,
+                                routeManager.getDrawnRoute().size() > 1 ?
+                                        calculateRouteDistance(routeManager.getDrawnRoute()) / 1000.0 : 0),
                         Toast.LENGTH_LONG).show();
             }
         }
@@ -506,6 +507,14 @@ public class MainActivity extends BaseMapActivity {
         });
 
         dialog.show();
+    }
+
+    private double calculateRouteDistance(List<GeoPoint> route) {
+        double distance = 0;
+        for (int i = 1; i < route.size(); i++) {
+            distance += route.get(i-1).distanceToAsDouble(route.get(i));
+        }
+        return distance;
     }
 
     private void toggleElevationGraphVisibility() {
