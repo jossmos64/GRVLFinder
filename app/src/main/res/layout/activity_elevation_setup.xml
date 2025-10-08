@@ -1,0 +1,209 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#f2ead7"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="24dp">
+
+        <!-- Header -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="🗺️"
+            android:textSize="64sp"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="32dp"/>
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Elevation Data Setup"
+            android:textSize="28sp"
+            android:textStyle="bold"
+            android:textColor="#475e41"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="16dp"/>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Download elevation data for accurate slope analysis and elevation profiles"
+            android:textSize="16sp"
+            android:textColor="#666666"
+            android:gravity="center"
+            android:layout_marginTop="8dp"
+            android:layout_marginBottom="24dp"/>
+
+        <!-- Status -->
+        <TextView
+            android:id="@+id/statusText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Downloaded: 0 tiles (0.0 MB)"
+            android:textSize="14sp"
+            android:textColor="#666666"
+            android:gravity="center"
+            android:background="#FFFFFF"
+            android:padding="12dp"
+            android:layout_marginBottom="16dp"/>
+
+        <!-- Progress -->
+        <ProgressBar
+            android:id="@+id/progressBar"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="8dp"
+            android:visibility="gone"
+            android:layout_marginBottom="8dp"/>
+
+        <TextView
+            android:id="@+id/progressText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textSize="12sp"
+            android:textColor="#666666"
+            android:gravity="center"
+            android:visibility="gone"
+            android:layout_marginBottom="24dp"/>
+
+        <!-- Download Buttons -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Select Your Region"
+            android:textSize="18sp"
+            android:textStyle="bold"
+            android:textColor="#475e41"
+            android:layout_marginBottom="12dp"/>
+
+        <LinearLayout
+            android:id="@+id/downloadButtonsContainer"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <Button
+                android:id="@+id/downloadBelgiumBtn"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:backgroundTint="#475e41"
+                android:padding="16dp"
+                android:text="🇧🇪 Download Belgium"
+                android:textAllCaps="false"
+                android:textColor="#FFFFFF"
+                android:textSize="16sp"
+                android:textStyle="bold"
+                app:cornerRadius="8dp" />
+
+            <Button
+                android:id="@+id/downloadNetherlandsBtn"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="🇳🇱 Download Netherlands"
+                android:textSize="16sp"
+                android:textStyle="bold"
+                android:textAllCaps="false"
+                android:backgroundTint="#475e41"
+                app:cornerRadius="8dp"
+                android:textColor="#FFFFFF"
+                android:padding="16dp"
+                android:layout_marginBottom="8dp"/>
+
+            <Button
+                android:id="@+id/downloadFranceBtn"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="🇫🇷 Download France"
+                android:textSize="16sp"
+                android:textStyle="bold"
+                android:textAllCaps="false"
+                android:backgroundTint="#475e41"
+                app:cornerRadius="8dp"
+                android:textColor="#FFFFFF"
+                android:padding="16dp"
+                android:layout_marginBottom="8dp"/>
+
+            <Button
+                android:id="@+id/downloadGermanyBtn"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="🇩🇪 Download Germany"
+                android:textSize="16sp"
+                android:textStyle="bold"
+                android:textAllCaps="false"
+                android:backgroundTint="#475e41"
+                app:cornerRadius="8dp"
+                android:textColor="#FFFFFF"
+                android:padding="16dp"
+                android:layout_marginBottom="16dp"/>
+
+        </LinearLayout>
+
+        <!-- Info Box -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:background="#E8F5E9"
+            android:padding="16dp"
+            android:layout_marginTop="8dp"
+            android:layout_marginBottom="16dp">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="ℹ️ About Elevation Data"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:textColor="#2E7D32"
+                android:layout_marginBottom="8dp"/>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="• Each tile covers 1°×1° (~111km × 111km)\n• Tile size: ~2.8 MB\n• Belgium: ~8 tiles (~22 MB)\n• Data works offline\n• You can download more regions later"
+                android:textSize="12sp"
+                android:textColor="#1B5E20"
+                android:lineSpacingExtra="4dp"/>
+
+        </LinearLayout>
+
+        <!-- Bottom Buttons -->
+        <Button
+            android:id="@+id/continueButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Continue to App"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:textAllCaps="false"
+            android:backgroundTint="#475e41"
+            app:cornerRadius="8dp"
+            android:textColor="#FFFFFF"
+            android:padding="16dp"
+            android:layout_marginTop="8dp"
+            android:layout_marginBottom="8dp"/>
+
+        <Button
+            android:id="@+id/skipButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Skip for Now"
+            android:textSize="14sp"
+            android:textAllCaps="false"
+            android:backgroundTint="#475e41"
+            app:cornerRadius="8dp"
+            android:textColor="#d0b58a"
+            android:padding="12dp"/>
+
+    </LinearLayout>
+
+</ScrollView>
