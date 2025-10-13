@@ -22,7 +22,7 @@ public class RouteManager {
     private ScoreCalculator scoreCalculator;
     private Context context;
     private RoadNetwork roadNetwork;
-    private PremiumElevationGraphView elevationGraphView; // Updated to premium version
+    private PremiumElevationGraphView elevationGraphView;
     private RouteElevationUpdateListener elevationUpdateListener;
 
     public interface RouteElevationUpdateListener {
@@ -41,6 +41,7 @@ public class RouteManager {
 
     public void setElevationGraphView(PremiumElevationGraphView elevationGraphView) {
         this.elevationGraphView = elevationGraphView;
+        Log.d(TAG, "Elevation graph view connected");
     }
 
     public void setElevationUpdateListener(RouteElevationUpdateListener listener) {
@@ -62,7 +63,8 @@ public class RouteManager {
         if (drawnRoute.isEmpty()) {
             drawnRoute.add(snappedPoint);
             updateRouteDisplay();
-            updateElevationGraph();
+            // Fetch elevation for first point
+            fetchElevationForRoute();
             return;
         }
 
@@ -78,69 +80,129 @@ public class RouteManager {
         }
 
         updateRouteDisplay();
-        fetchElevationForNewSegment();
+        // Fetch elevation for complete route
+        fetchElevationForRoute();
     }
 
     /**
-     * Fast elevation fetching for drawn routes
+     * FIXED: Fetch elevation data for entire drawn route using offline SRTM
      */
-    private void fetchElevationForNewSegment() {
-        if (drawnRoute.isEmpty()) return;
-
-        // Check if route already has elevation
-        boolean hasElevation = false;
-        for (GeoPoint point : drawnRoute) {
-            if (point.getAltitude() != 0.0) {
-                hasElevation = true;
-                break;
-            }
-        }
-
-        if (hasElevation) {
-            updateElevationGraph();
+    private void fetchElevationForRoute() {
+        if (drawnRoute.isEmpty()) {
+            Log.d(TAG, "No route to fetch elevation for");
             return;
         }
 
-        Log.d(TAG, "⚡ Fetching elevation data using offline SRTM tiles...");
+        Log.d(TAG, "=== Fetching elevation for " + drawnRoute.size() + " route points ===");
 
-        // Create dummy road for hybrid elevation service
-        PolylineResult dummyRoad = new PolylineResult(new ArrayList<>(drawnRoute), 0, new HashMap<>());
-        List<PolylineResult> roads = new ArrayList<>();
-        roads.add(dummyRoad);
+        // Run in background thread
+        new Thread(() -> {
+            try {
+                OfflineElevationService elevService = new OfflineElevationService(context);
+                List<GeoPoint> updatedRoute = new ArrayList<>();
 
-        // Use hybrid elevation service (offline SRTM data)
-        HybridElevationService hybridService = new HybridElevationService(context);
-        hybridService.addSlopeDataToRoads(roads, new ElevationService.RoadElevationCallback() {
-            @Override
-            public void onSuccess(List<PolylineResult> updatedResults) {
-                // Copy elevations back to drawn route
-                List<GeoPoint> updatedPoints = updatedResults.get(0).getPoints();
-                for (int i = 0; i < Math.min(drawnRoute.size(), updatedPoints.size()); i++) {
-                    drawnRoute.get(i).setAltitude(updatedPoints.get(i).getAltitude());
+                // Fetch elevation for each point
+                for (int i = 0; i < drawnRoute.size(); i++) {
+                    GeoPoint point = drawnRoute.get(i);
+                    double elevation = elevService.getElevation(point);
+
+                    GeoPoint updatedPoint = new GeoPoint(point.getLatitude(), point.getLongitude());
+                    updatedPoint.setAltitude(elevation);
+                    updatedRoute.add(updatedPoint);
+
+                    if (i % 50 == 0) {
+                        Log.d(TAG, String.format("Progress: %d/%d points (%.1f%%)",
+                                i, drawnRoute.size(), (i * 100.0 / drawnRoute.size())));
+                    }
                 }
 
-                Log.d(TAG, "✓ Elevation data loaded from offline tiles");
-                updateElevationGraph();
-            }
+                // Calculate distances for cleaning
+                List<Double> distances = new ArrayList<>();
+                double cumulative = 0.0;
+                distances.add(0.0);
+                for (int i = 1; i < updatedRoute.size(); i++) {
+                    cumulative += updatedRoute.get(i-1).distanceToAsDouble(updatedRoute.get(i));
+                    distances.add(cumulative);
+                }
 
-            @Override
-            public void onError(String error) {
-                Log.w(TAG, "Failed to fetch elevation: " + error);
-                updateElevationGraph();
+                // Extract raw elevations
+                List<Double> rawElevations = new ArrayList<>();
+                for (GeoPoint p : updatedRoute) {
+                    rawElevations.add(p.getAltitude());
+                }
+
+                Log.d(TAG, "Raw elevations sample: " + rawElevations.subList(0, Math.min(10, rawElevations.size())));
+
+                // Clean elevations using advanced cleaner
+                List<Double> cleanedElevations = ElevationCleanerAdvanced.clean(rawElevations, distances);
+
+                Log.d(TAG, "Cleaned elevations sample: " + cleanedElevations.subList(0, Math.min(10, cleanedElevations.size())));
+
+                // Apply cleaned elevations back to route
+                for (int i = 0; i < updatedRoute.size() && i < cleanedElevations.size(); i++) {
+                    updatedRoute.get(i).setAltitude(cleanedElevations.get(i));
+                }
+
+                // Update main route on UI thread
+                ((android.app.Activity) context).runOnUiThread(() -> {
+                    // Replace route points with elevation data
+                    drawnRoute.clear();
+                    drawnRoute.addAll(updatedRoute);
+
+                    Log.d(TAG, "✓ Elevation data updated for route");
+
+                    // Update elevation graph
+                    updateElevationGraph();
+
+                    // Notify listener
+                    if (elevationUpdateListener != null) {
+                        elevationUpdateListener.onRouteElevationUpdated(new ArrayList<>(drawnRoute));
+                    }
+                });
+
+            } catch (Exception e) {
+                Log.e(TAG, "Error fetching elevation data", e);
+                ((android.app.Activity) context).runOnUiThread(() -> {
+                    Toast.makeText(context, "Failed to fetch elevation data", Toast.LENGTH_SHORT).show();
+                    // Still update graph with what we have
+                    updateElevationGraph();
+                });
             }
-        });
+        }).start();
     }
 
     /**
-     * Update elevation graph with premium visualization
+     * Update elevation graph with current route
      */
     private void updateElevationGraph() {
-        if (elevationGraphView != null && !drawnRoute.isEmpty()) {
-            if (lastResults != null && !lastResults.isEmpty()) {
-                elevationGraphView.updateRoute(new ArrayList<>(drawnRoute), lastResults);
-            } else {
-                elevationGraphView.updateRoute(new ArrayList<>(drawnRoute));
+        if (elevationGraphView == null) {
+            Log.w(TAG, "Elevation graph view not set");
+            return;
+        }
+
+        if (drawnRoute.isEmpty()) {
+            Log.d(TAG, "No route to display in elevation graph");
+            elevationGraphView.clearData();
+            return;
+        }
+
+        Log.d(TAG, "Updating elevation graph with " + drawnRoute.size() + " points");
+
+        // Check if we have elevation data
+        int pointsWithElevation = 0;
+        for (GeoPoint p : drawnRoute) {
+            if (p.getAltitude() != 0.0) {
+                pointsWithElevation++;
             }
+        }
+
+        Log.d(TAG, "Points with elevation data: " + pointsWithElevation + "/" + drawnRoute.size());
+
+        // Update graph with route and road results (for quality coloring)
+        if (lastResults != null && !lastResults.isEmpty()) {
+            elevationGraphView.updateRoute(new ArrayList<>(drawnRoute), lastResults);
+        } else {
+            elevationGraphView.updateRoute(new ArrayList<>(drawnRoute));
         }
     }
 

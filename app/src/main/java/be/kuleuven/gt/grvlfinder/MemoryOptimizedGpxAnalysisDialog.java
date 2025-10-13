@@ -4,12 +4,14 @@ import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.Button;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory;
 import org.osmdroid.util.BoundingBox;
@@ -17,19 +19,21 @@ import org.osmdroid.util.GeoPoint;
 import org.osmdroid.views.MapView;
 import org.osmdroid.views.overlay.Polyline;
 import org.osmdroid.views.overlay.Marker;
+
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.Locale;
 import java.util.List;
+import java.util.Map;
 
 public class MemoryOptimizedGpxAnalysisDialog {
 
-    private static final int BACKGROUND_COLOR = Color.parseColor("#f2ead7");
+    private static final int BG_COLOR = Color.parseColor("#f2ead7");
     private static final int TEXT_COLOR = Color.parseColor("#475e41");
     private static final int ACCENT_COLOR = Color.parseColor("#d0b58a");
-    private static final int CARD_BACKGROUND = Color.parseColor("#ffffff");
-    private static final int LIGHT_BACKGROUND = Color.parseColor("#faf8f3");
+    private static final int CARD_BG = Color.WHITE;
 
     public static void show(Context context, MemoryOptimizedGpxEvaluator.OptimizedRouteAnalysis analysis) {
-        // Initialize osmdroid before using MapView
         org.osmdroid.config.Configuration.getInstance().load(
                 context,
                 androidx.preference.PreferenceManager.getDefaultSharedPreferences(context)
@@ -37,104 +41,379 @@ public class MemoryOptimizedGpxAnalysisDialog {
 
         BottomSheetDialog dialog = new BottomSheetDialog(context);
         ScrollView scroll = new ScrollView(context);
-        scroll.setBackgroundColor(BACKGROUND_COLOR);
+        scroll.setBackgroundColor(BG_COLOR);
+        scroll.setFillViewport(true);
+        scroll.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
 
         LinearLayout container = new LinearLayout(context);
         container.setOrientation(LinearLayout.VERTICAL);
-        container.setBackgroundColor(BACKGROUND_COLOR);
-        container.setPadding(40, 40, 40, 40);
+        container.setBackgroundColor(BG_COLOR);
+        container.setPadding(dpToPx(context, 24), dpToPx(context, 24),
+                dpToPx(context, 24), dpToPx(context, 24));
 
-        // Title with app theme styling
+        // Header
+        TextView icon = new TextView(context);
+        icon.setText("📊");
+        icon.setTextSize(48f);
+        icon.setGravity(Gravity.CENTER);
+        container.addView(icon);
+
         TextView title = new TextView(context);
         title.setText("Route Analysis");
-        title.setTextSize(28f);
+        title.setTextSize(24f);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setTextColor(TEXT_COLOR);
-        container.addView(title, createMarginParams(0, 0, 0, 8));
+        title.setGravity(Gravity.CENTER);
+        title.setPadding(0, dpToPx(context, 8), 0, 0);
+        container.addView(title);
 
-        // Subtitle with bike type
         TextView subtitle = new TextView(context);
         subtitle.setText("Optimized for " + analysis.analyzedForBikeType.getDisplayName());
-        subtitle.setTextSize(16f);
+        subtitle.setTextSize(14f);
         subtitle.setTextColor(ACCENT_COLOR);
         subtitle.setTypeface(Typeface.DEFAULT_BOLD);
-        container.addView(subtitle, createMarginParams(0, 0, 0, 24));
+        subtitle.setGravity(Gravity.CENTER);
+        subtitle.setPadding(0, dpToPx(context, 4), 0, 0);
+        container.addView(subtitle);
 
-        // Basic metrics section
-        addSectionCard(container, "Route Metrics", LIGHT_BACKGROUND);
-        addMetricView(container, "Total Distance", String.format(Locale.US, "%.2f km", analysis.totalDistance), TEXT_COLOR);
-        addMetricView(container, "Data Coverage", String.format(Locale.US, "%.1f%%", analysis.dataCoveragePercentage),
-                getCoverageColor(analysis.dataCoveragePercentage));
-        addMetricView(container, "Roads Found", String.valueOf(analysis.totalRoadsInArea), TEXT_COLOR);
+        addSpacing(container, context, 16);
 
-        // Quality breakdown section
-        addSectionCard(container, "Road Quality Breakdown", LIGHT_BACKGROUND);
-        addQualityBar(container, "🟢 Excellent Roads", analysis.greenDistance, analysis.greenPercentage,
-                Color.parseColor("#4CAF50"), "Perfect for " + analysis.analyzedForBikeType.getDisplayName());
-        addQualityBar(container, "🟡 Decent Roads", analysis.yellowDistance, analysis.yellowPercentage,
-                Color.parseColor("#FF9800"), "Acceptable quality");
-        addQualityBar(container, "🔴 Not Suitable", analysis.redDistance, analysis.redPercentage,
-                Color.parseColor("#F44336"), "Asphalt or poor surface");
-        addQualityBar(container, "⚪ No Road Match", analysis.unknownDistance, analysis.unknownPercentage,
-                Color.parseColor("#9E9E9E"), "No surface data available");
+        // Basic metrics card
+        LinearLayout metricsCard = createMetricsCard(context, analysis);
+        container.addView(metricsCard);
+        addSpacing(container, context, 12);
 
-        addRouteQualityMap(container, context, analysis);
+        // Quality breakdown card
+        LinearLayout qualityCard = createQualityBreakdownCard(context, analysis);
+        container.addView(qualityCard);
+        addSpacing(container, context, 12);
 
-        // Elevation analysis section
+        // Route quality map
+        LinearLayout mapCard = createRouteMapCard(context, analysis);
+        container.addView(mapCard);
+        addSpacing(container, context, 12);
+
+        // Elevation card (if available)
         if (analysis.hasElevationData) {
-            addElevationCard(container, context, analysis);
+            LinearLayout elevationCard = createElevationCard(context, analysis);
+            container.addView(elevationCard);
+            addSpacing(container, context, 12);
         }
 
-        // Route assessment
-        addAssessmentCard(container, analysis);
-
-        // Analysis method info
-        addAnalysisMethodCard(container, analysis);
+        // Assessment card
+        LinearLayout assessmentCard = createAssessmentCard(context, analysis);
+        container.addView(assessmentCard);
+        addSpacing(container, context, 12);
 
         // Action buttons
         addActionButtons(container, context, analysis);
 
-        // Add container to dialog
         scroll.addView(container);
         dialog.setContentView(scroll);
 
-        // Proper MapView lifecycle management
-        dialog.setOnShowListener(d -> {
-            resumeMapViews(container);
-        });
-
-        dialog.setOnDismissListener(d -> {
-            pauseMapViews(container);
-        });
+        dialog.setOnShowListener(d -> resumeMapViews(container));
+        dialog.setOnDismissListener(d -> pauseMapViews(container));
 
         dialog.show();
     }
 
-    private static void addRouteQualityMap(LinearLayout container, Context context,
-                                           MemoryOptimizedGpxEvaluator.OptimizedRouteAnalysis analysis) {
-        TextView mapTitle = new TextView(context);
-        mapTitle.setText("Interactive Route Quality Map");
-        mapTitle.setTextSize(16f);
-        mapTitle.setTypeface(Typeface.DEFAULT_BOLD);
-        mapTitle.setTextColor(TEXT_COLOR);
-        mapTitle.setPadding(16, 12, 16, 8);
-        container.addView(mapTitle);
+    public static void showWithElevation(Context context,
+                                         MemoryOptimizedGpxEvaluator.OptimizedRouteAnalysis analysis,
+                                         List<GeoPoint> routePoints) {
+        org.osmdroid.config.Configuration.getInstance().load(
+                context,
+                androidx.preference.PreferenceManager.getDefaultSharedPreferences(context)
+        );
 
-        // Create MapView with proper initialization
+        BottomSheetDialog dialog = new BottomSheetDialog(context);
+        ScrollView scroll = new ScrollView(context);
+        scroll.setBackgroundColor(BG_COLOR);
+        scroll.setFillViewport(true);
+        scroll.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
+
+        LinearLayout container = new LinearLayout(context);
+        container.setOrientation(LinearLayout.VERTICAL);
+        container.setBackgroundColor(BG_COLOR);
+        container.setPadding(dpToPx(context, 24), dpToPx(context, 24),
+                dpToPx(context, 24), dpToPx(context, 24));
+
+        // Header
+        TextView icon = new TextView(context);
+        icon.setText("📊");
+        icon.setTextSize(48f);
+        icon.setGravity(Gravity.CENTER);
+        container.addView(icon);
+
+        TextView title = new TextView(context);
+        title.setText("Route Analysis");
+        title.setTextSize(24f);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setTextColor(TEXT_COLOR);
+        title.setGravity(Gravity.CENTER);
+        title.setPadding(0, dpToPx(context, 8), 0, 0);
+        container.addView(title);
+
+        TextView subtitle = new TextView(context);
+        subtitle.setText("Optimized for " + analysis.analyzedForBikeType.getDisplayName());
+        subtitle.setTextSize(14f);
+        subtitle.setTextColor(ACCENT_COLOR);
+        subtitle.setTypeface(Typeface.DEFAULT_BOLD);
+        subtitle.setGravity(Gravity.CENTER);
+        subtitle.setPadding(0, dpToPx(context, 4), 0, 0);
+        container.addView(subtitle);
+
+        addSpacing(container, context, 16);
+
+        // Basic metrics card
+        LinearLayout metricsCard = createMetricsCard(context, analysis);
+        container.addView(metricsCard);
+        addSpacing(container, context, 12);
+
+        // Elevation profile (if route points available)
+        if (routePoints != null && !routePoints.isEmpty()) {
+            LinearLayout elevationProfileCard = createElevationProfileCard(context, routePoints, analysis);
+            container.addView(elevationProfileCard);
+            addSpacing(container, context, 12);
+        }
+
+        // Quality breakdown card
+        LinearLayout qualityCard = createQualityBreakdownCard(context, analysis);
+        container.addView(qualityCard);
+        addSpacing(container, context, 12);
+
+        // Route quality map
+        LinearLayout mapCard = createRouteMapCard(context, analysis);
+        container.addView(mapCard);
+        addSpacing(container, context, 12);
+
+        // Elevation card (if available)
+        if (analysis.hasElevationData) {
+            LinearLayout elevationCard = createElevationCard(context, analysis);
+            container.addView(elevationCard);
+            addSpacing(container, context, 12);
+        }
+
+        // Assessment card
+        LinearLayout assessmentCard = createAssessmentCard(context, analysis);
+        container.addView(assessmentCard);
+        addSpacing(container, context, 12);
+
+        // Action buttons
+        addActionButtons(container, context, analysis);
+
+        scroll.addView(container);
+        dialog.setContentView(scroll);
+
+        dialog.setOnShowListener(d -> resumeMapViews(container));
+        dialog.setOnDismissListener(d -> pauseMapViews(container));
+
+        dialog.show();
+    }
+
+    private static LinearLayout createMetricsCard(Context context, MemoryOptimizedGpxEvaluator.OptimizedRouteAnalysis analysis) {
+        LinearLayout card = createCard(context);
+        LinearLayout content = new LinearLayout(context);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dpToPx(context, 16), dpToPx(context, 16),
+                dpToPx(context, 16), dpToPx(context, 16));
+
+        TextView sectionTitle = new TextView(context);
+        sectionTitle.setText("Route Metrics");
+        sectionTitle.setTextSize(16f);
+        sectionTitle.setTypeface(Typeface.DEFAULT_BOLD);
+        sectionTitle.setTextColor(TEXT_COLOR);
+        content.addView(sectionTitle);
+
+        addSpacing(content, context, 12);
+
+        // Distance
+        addMetricRow(context, content, "Total Distance",
+                String.format(Locale.US, "%.2f km", analysis.totalDistance), TEXT_COLOR);
+
+        addSpacing(content, context, 8);
+
+        // Coverage
+        addMetricRow(context, content, "Data Coverage",
+                String.format(Locale.US, "%.1f%%", analysis.dataCoveragePercentage),
+                getCoverageColor(analysis.dataCoveragePercentage));
+
+        addSpacing(content, context, 8);
+
+        card.addView(content);
+        return card;
+    }
+
+    private static LinearLayout createQualityBreakdownCard(Context context, MemoryOptimizedGpxEvaluator.OptimizedRouteAnalysis analysis) {
+        LinearLayout card = createCard(context);
+        LinearLayout content = new LinearLayout(context);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dpToPx(context, 16), dpToPx(context, 16),
+                dpToPx(context, 16), dpToPx(context, 16));
+
+        TextView sectionTitle = new TextView(context);
+        sectionTitle.setText("Road Quality Breakdown");
+        sectionTitle.setTextSize(16f);
+        sectionTitle.setTypeface(Typeface.DEFAULT_BOLD);
+        sectionTitle.setTextColor(TEXT_COLOR);
+        content.addView(sectionTitle);
+
+        addSpacing(content, context, 12);
+
+        // Excellent roads
+        addQualitySegment(context, content, "Excellent Roads",
+                analysis.greenDistance, analysis.greenPercentage,
+                Color.parseColor("#4CAF50"),
+                "Perfect for " + analysis.analyzedForBikeType.getDisplayName());
+
+        addSpacing(content, context, 8);
+
+        // Decent roads
+        addQualitySegment(context, content, "Decent Roads",
+                analysis.yellowDistance, analysis.yellowPercentage,
+                Color.parseColor("#FF9800"),
+                "Acceptable quality");
+
+        addSpacing(content, context, 8);
+
+        // Not suitable
+        addQualitySegment(context, content, "Not Suitable",
+                analysis.redDistance, analysis.redPercentage,
+                Color.parseColor("#F44336"),
+                "Asphalt or poor surface");
+
+        addSpacing(content, context, 8);
+
+        // No road match
+        addQualitySegment(context, content, "No Road Match",
+                analysis.unknownDistance, analysis.unknownPercentage,
+                Color.parseColor("#9E9E9E"),
+                "No surface data available");
+
+        card.addView(content);
+        return card;
+    }
+
+    private static void addQualitySegment(Context context, LinearLayout parent,
+                                          String label, double distance, double percentage,
+                                          int color, String description) {
+        // Label and distance row
+        LinearLayout headerRow = new LinearLayout(context);
+        headerRow.setOrientation(LinearLayout.HORIZONTAL);
+        headerRow.setWeightSum(1.0f);
+
+        TextView labelView = new TextView(context);
+        labelView.setText(label);
+        labelView.setTextSize(14f);
+        labelView.setTypeface(Typeface.DEFAULT_BOLD);
+        labelView.setTextColor(color);
+        labelView.setLayoutParams(new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.6f));
+
+        TextView distanceView = new TextView(context);
+        distanceView.setText(String.format(Locale.US, "%.2f km", distance));
+        distanceView.setTextSize(14f);
+        distanceView.setTypeface(Typeface.DEFAULT_BOLD);
+        distanceView.setTextColor(color);
+        distanceView.setGravity(Gravity.END);
+        distanceView.setLayoutParams(new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.4f));
+
+        headerRow.addView(labelView);
+        headerRow.addView(distanceView);
+        parent.addView(headerRow);
+
+        // Progress bar container with percentage text overlay
+        android.widget.FrameLayout progressContainer = new android.widget.FrameLayout(context);
+        LinearLayout.LayoutParams containerParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(context, 32));
+        containerParams.topMargin = dpToPx(context, 6);
+        progressContainer.setLayoutParams(containerParams);
+
+        // Background bar
+        LinearLayout barBg = new LinearLayout(context);
+        barBg.setOrientation(LinearLayout.HORIZONTAL);
+        android.widget.FrameLayout.LayoutParams barBgParams = new android.widget.FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(context, 32));
+        barBg.setLayoutParams(barBgParams);
+
+        GradientDrawable barBgDrawable = new GradientDrawable();
+        barBgDrawable.setCornerRadius(dpToPx(context, 8));
+        barBgDrawable.setColor(Color.parseColor("#E0E0E0"));
+        barBg.setBackground(barBgDrawable);
+
+        // Filled bar (weighted to show percentage)
+        View filledBar = new View(context);
+        GradientDrawable filledDrawable = new GradientDrawable();
+        filledDrawable.setCornerRadius(dpToPx(context, 8));
+        filledDrawable.setColor(color);
+        filledBar.setBackground(filledDrawable);
+
+        LinearLayout.LayoutParams fillParams = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.MATCH_PARENT, (float) percentage / 100f);
+        filledBar.setLayoutParams(fillParams);
+
+        // Empty space to fill remainder
+        View emptyBar = new View(context);
+        LinearLayout.LayoutParams emptyParams = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.MATCH_PARENT, (float) (100 - percentage) / 100f);
+        emptyBar.setLayoutParams(emptyParams);
+
+        barBg.addView(filledBar);
+        barBg.addView(emptyBar);
+
+        // Percentage text overlay (centered on bar)
+        TextView percentageText = new TextView(context);
+        percentageText.setText(String.format(Locale.US, "%.1f%%", percentage));
+        percentageText.setTextSize(13f);
+        percentageText.setTypeface(Typeface.DEFAULT_BOLD);
+        percentageText.setTextColor(percentage > 30 ? Color.WHITE : color);
+        percentageText.setGravity(Gravity.CENTER);
+        percentageText.setShadowLayer(2, 0, 0, Color.parseColor("#80000000"));
+
+        android.widget.FrameLayout.LayoutParams textParams = new android.widget.FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+        percentageText.setLayoutParams(textParams);
+
+        progressContainer.addView(barBg);
+        progressContainer.addView(percentageText);
+        parent.addView(progressContainer);
+
+        // Description
+        TextView descView = new TextView(context);
+        descView.setText(description);
+        descView.setTextSize(12f);
+        descView.setTextColor(Color.parseColor("#666666"));
+        descView.setPadding(0, dpToPx(context, 4), 0, 0);
+        parent.addView(descView);
+    }
+
+    private static LinearLayout createRouteMapCard(Context context, MemoryOptimizedGpxEvaluator.OptimizedRouteAnalysis analysis) {
+        LinearLayout card = createCard(context);
+        LinearLayout content = new LinearLayout(context);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dpToPx(context, 16), dpToPx(context, 16),
+                dpToPx(context, 16), dpToPx(context, 16));
+
+        TextView sectionTitle = new TextView(context);
+        sectionTitle.setText("Interactive Route Map");
+        sectionTitle.setTextSize(16f);
+        sectionTitle.setTypeface(Typeface.DEFAULT_BOLD);
+        sectionTitle.setTextColor(TEXT_COLOR);
+        content.addView(sectionTitle);
+
+        addSpacing(content, context, 12);
+
         MapView routeMapView = new MapView(context);
         LinearLayout.LayoutParams mapParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 600);
-        mapParams.setMargins(16, 8, 16, 16);
+                ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(context, 300));
         routeMapView.setLayoutParams(mapParams);
-        routeMapView.setBackgroundColor(CARD_BACKGROUND);
 
-        // Configure map
         routeMapView.setTileSource(TileSourceFactory.MAPNIK);
         routeMapView.setMultiTouchControls(true);
         routeMapView.setBuiltInZoomControls(true);
         routeMapView.getController().setZoom(16.0);
 
-        // Add route segments with color coding
+        // Add route segments
         if (analysis.routeSegments != null && !analysis.routeSegments.isEmpty()) {
             double minLat = Double.MAX_VALUE, maxLat = Double.MIN_VALUE;
             double minLon = Double.MAX_VALUE, maxLon = Double.MIN_VALUE;
@@ -147,18 +426,16 @@ public class MemoryOptimizedGpxAnalysisDialog {
                 segmentLine.setPoints(segment.points);
                 segmentLine.setWidth(8.0f);
 
-                // Color based on quality score
                 if (segment.qualityScore >= 20) {
-                    segmentLine.setColor(Color.parseColor("#DD228B22")); // Green - excellent
+                    segmentLine.setColor(Color.parseColor("#DD228B22"));
                 } else if (segment.qualityScore >= 10) {
-                    segmentLine.setColor(Color.parseColor("#DDFFA500")); // Orange - decent
+                    segmentLine.setColor(Color.parseColor("#DDFFA500"));
                 } else if (segment.qualityScore >= 0) {
-                    segmentLine.setColor(Color.parseColor("#CCDC143C")); // Red - poor
+                    segmentLine.setColor(Color.parseColor("#CCDC143C"));
                 } else {
-                    segmentLine.setColor(Color.parseColor("#9E9E9E")); // Gray - unknown
+                    segmentLine.setColor(Color.parseColor("#9E9E9E"));
                 }
 
-                // Add click listener for segment details
                 segmentLine.setOnClickListener((polyline, mapView, eventPos) -> {
                     showSegmentDetails(context, segment);
                     return true;
@@ -166,18 +443,15 @@ public class MemoryOptimizedGpxAnalysisDialog {
 
                 routeMapView.getOverlays().add(segmentLine);
 
-                // Calculate bounds
                 for (GeoPoint point : segment.points) {
                     double lat = point.getLatitude();
                     double lon = point.getLongitude();
 
                     if (!boundsSet) {
-                        // Initialize bounds with first valid point
                         minLat = maxLat = lat;
                         minLon = maxLon = lon;
                         boundsSet = true;
                     } else {
-                        // Expand bounds
                         minLat = Math.min(minLat, lat);
                         maxLat = Math.max(maxLat, lat);
                         minLon = Math.min(minLon, lon);
@@ -186,13 +460,10 @@ public class MemoryOptimizedGpxAnalysisDialog {
                 }
             }
 
-            // Set map bounds with padding
             if (boundsSet) {
                 double latSpan = maxLat - minLat;
                 double lonSpan = maxLon - minLon;
-
-                // Add 20% padding around the route
-                double latPadding = Math.max(latSpan * 0.2, 0.001); // Minimum padding
+                double latPadding = Math.max(latSpan * 0.2, 0.001);
                 double lonPadding = Math.max(lonSpan * 0.2, 0.001);
 
                 BoundingBox routeBounds = new BoundingBox(
@@ -200,23 +471,386 @@ public class MemoryOptimizedGpxAnalysisDialog {
                         minLat - latPadding, minLon - lonPadding
                 );
 
-                // Use post to ensure map is fully initialized
                 routeMapView.post(() -> {
                     routeMapView.zoomToBoundingBox(routeBounds, false, 100);
                     routeMapView.invalidate();
                 });
-
-                android.util.Log.d("RouteMap", String.format(
-                        "Setting bounds: lat %.6f to %.6f, lon %.6f to %.6f",
-                        minLat - latPadding, maxLat + latPadding,
-                        minLon - lonPadding, maxLon + lonPadding));
             }
         }
 
-        container.addView(routeMapView);
+        content.addView(routeMapView);
+        card.addView(content);
+        return card;
+    }
 
-        // Map legend
-        addMapLegend(container, context);
+    private static LinearLayout createElevationProfileCard(Context context, List<GeoPoint> routePoints,
+                                                           MemoryOptimizedGpxEvaluator.OptimizedRouteAnalysis analysis) {
+        LinearLayout card = createCard(context);
+        LinearLayout content = new LinearLayout(context);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dpToPx(context, 16), dpToPx(context, 16),
+                dpToPx(context, 16), dpToPx(context, 16));
+
+        TextView sectionTitle = new TextView(context);
+        sectionTitle.setText("Elevation Profile");
+        sectionTitle.setTextSize(16f);
+        sectionTitle.setTypeface(Typeface.DEFAULT_BOLD);
+        sectionTitle.setTextColor(TEXT_COLOR);
+        content.addView(sectionTitle);
+
+        addSpacing(content, context, 12);
+
+        int pointsWithElevation = 0;
+        for (GeoPoint p : routePoints) {
+            if (p.getAltitude() != 0.0) pointsWithElevation++;
+        }
+
+        if (pointsWithElevation < routePoints.size() / 2) {
+            TextView warning = new TextView(context);
+            warning.setText("⚠️ Limited elevation data. Download SRTM tiles for this region.");
+            warning.setTextSize(13f);
+            warning.setTextColor(Color.parseColor("#F57C00"));
+            warning.setTypeface(Typeface.DEFAULT_BOLD);
+
+            GradientDrawable warningBg = new GradientDrawable();
+            warningBg.setColor(Color.parseColor("#FFF3E0"));
+            warningBg.setCornerRadius(dpToPx(context, 8));
+            warning.setBackground(warningBg);
+            warning.setPadding(dpToPx(context, 12), dpToPx(context, 8),
+                    dpToPx(context, 12), dpToPx(context, 8));
+
+            content.addView(warning);
+            card.addView(content);
+            return card;
+        }
+
+        PremiumElevationGraphView graphView = new PremiumElevationGraphView(context);
+        LinearLayout.LayoutParams graphParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(context, 200));
+        graphView.setLayoutParams(graphParams);
+        graphView.setTouchEnabled(true);
+
+        graphView.setOnTouchListener((v, event) -> {
+            v.getParent().requestDisallowInterceptTouchEvent(true);
+            return false;
+        });
+
+        if (analysis.routeSegments != null && !analysis.routeSegments.isEmpty()) {
+            List<PolylineResult> roadResults = convertSegmentsToPolylineResults(analysis.routeSegments);
+            graphView.updateRoute(new ArrayList<>(routePoints), roadResults);
+        } else {
+            graphView.updateRoute(new ArrayList<>(routePoints));
+        }
+
+        content.addView(graphView);
+
+        PremiumElevationGraphView.ElevationStats stats = graphView.getStats();
+        if (stats != null) {
+            addSpacing(content, context, 8);
+
+            LinearLayout statsRow = new LinearLayout(context);
+            statsRow.setOrientation(LinearLayout.HORIZONTAL);
+            statsRow.setWeightSum(2f);
+
+            LinearLayout gainLossBox = createStatBox(context, "↗ Gain / ↘ Loss",
+                    String.format(Locale.US, "%.0fm / %.0fm", stats.elevationGain, stats.elevationLoss));
+            statsRow.addView(gainLossBox);
+
+            LinearLayout maxMinBox = createStatBox(context, "Max / Min",
+                    String.format(Locale.US, "%.0fm / %.0fm", stats.maxElevation, stats.minElevation));
+            statsRow.addView(maxMinBox);
+
+            content.addView(statsRow);
+        }
+
+        card.addView(content);
+        return card;
+    }
+
+    private static LinearLayout createStatBox(Context context, String label, String value) {
+        LinearLayout box = new LinearLayout(context);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER);
+        box.setPadding(dpToPx(context, 8), dpToPx(context, 8),
+                dpToPx(context, 8), dpToPx(context, 8));
+
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        params.setMargins(dpToPx(context, 4), 0, dpToPx(context, 4), 0);
+        box.setLayoutParams(params);
+
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(Color.parseColor("#F5F5F5"));
+        bg.setCornerRadius(dpToPx(context, 8));
+        box.setBackground(bg);
+
+        TextView labelView = new TextView(context);
+        labelView.setText(label);
+        labelView.setTextSize(11f);
+        labelView.setTextColor(Color.parseColor("#666666"));
+        labelView.setGravity(Gravity.CENTER);
+        box.addView(labelView);
+
+        TextView valueView = new TextView(context);
+        valueView.setText(value);
+        valueView.setTextSize(14f);
+        valueView.setTextColor(TEXT_COLOR);
+        valueView.setTypeface(Typeface.DEFAULT_BOLD);
+        valueView.setGravity(Gravity.CENTER);
+        valueView.setPadding(0, dpToPx(context, 4), 0, 0);
+        box.addView(valueView);
+
+        return box;
+    }
+
+    private static LinearLayout createElevationCard(Context context, MemoryOptimizedGpxEvaluator.OptimizedRouteAnalysis analysis) {
+        LinearLayout card = createCard(context);
+        LinearLayout content = new LinearLayout(context);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dpToPx(context, 16), dpToPx(context, 16),
+                dpToPx(context, 16), dpToPx(context, 16));
+
+        TextView sectionTitle = new TextView(context);
+        sectionTitle.setText("Elevation Analysis");
+        sectionTitle.setTextSize(16f);
+        sectionTitle.setTypeface(Typeface.DEFAULT_BOLD);
+        sectionTitle.setTextColor(TEXT_COLOR);
+        content.addView(sectionTitle);
+
+        addSpacing(content, context, 12);
+
+        // Max slope row
+        LinearLayout slopeRow = new LinearLayout(context);
+        slopeRow.setOrientation(LinearLayout.HORIZONTAL);
+        slopeRow.setGravity(Gravity.CENTER_VERTICAL);
+
+        TextView slopeLabel = new TextView(context);
+        slopeLabel.setText("Steepest Slope:");
+        slopeLabel.setTextSize(14f);
+        slopeLabel.setTextColor(Color.parseColor("#666666"));
+        slopeLabel.setLayoutParams(new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView slopeValue = new TextView(context);
+        slopeValue.setText(String.format(Locale.US, "%.1f%%", analysis.maxSlope));
+        slopeValue.setTextSize(24f);
+        slopeValue.setTypeface(Typeface.DEFAULT_BOLD);
+        slopeValue.setTextColor(getSlopeColor(analysis.maxSlope));
+        slopeValue.setGravity(Gravity.END);
+
+        slopeRow.addView(slopeLabel);
+        slopeRow.addView(slopeValue);
+        content.addView(slopeRow);
+
+        addSpacing(content, context, 8);
+
+        // Assessment
+        TextView assessment = new TextView(context);
+        assessment.setText(analysis.getElevationAssessment());
+        assessment.setTextSize(13f);
+        assessment.setTextColor(Color.parseColor("#666666"));
+        content.addView(assessment);
+
+        // Steepest point map
+        if (analysis.steepestPoint != null) {
+            addSpacing(content, context, 12);
+            addSteepestPointMap(content, context, analysis);
+        }
+
+        // Warnings
+        if (analysis.analyzedForBikeType.name().contains("BIKEPACKING") && analysis.maxSlope > 8.0) {
+            addSpacing(content, context, 12);
+            TextView warning = createSlopeWarning(context, analysis.maxSlope);
+            content.addView(warning);
+        }
+
+        card.addView(content);
+        return card;
+    }
+
+    private static void addSteepestPointMap(LinearLayout parent, Context context,
+                                            MemoryOptimizedGpxEvaluator.OptimizedRouteAnalysis analysis) {
+        TextView mapLabel = new TextView(context);
+        mapLabel.setText("📍 Steepest Climb Location");
+        mapLabel.setTextSize(13f);
+        mapLabel.setTypeface(Typeface.DEFAULT_BOLD);
+        mapLabel.setTextColor(TEXT_COLOR);
+        parent.addView(mapLabel);
+
+        addSpacing(parent, context, 8);
+
+        MapView elevationMapView = new MapView(context);
+        LinearLayout.LayoutParams mapParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(context, 200));
+        elevationMapView.setLayoutParams(mapParams);
+
+        elevationMapView.setTileSource(TileSourceFactory.MAPNIK);
+        elevationMapView.setMultiTouchControls(true);
+        elevationMapView.setBuiltInZoomControls(true);
+        elevationMapView.getController().setZoom(16.0);
+        elevationMapView.getController().setCenter(analysis.steepestPoint);
+
+        Marker steepestMarker = new Marker(elevationMapView);
+        steepestMarker.setPosition(analysis.steepestPoint);
+        steepestMarker.setTitle(String.format(Locale.US, "Steepest: %.1f%%", analysis.maxSlope));
+        steepestMarker.setIcon(context.getResources().getDrawable(android.R.drawable.ic_dialog_alert));
+        elevationMapView.getOverlays().add(steepestMarker);
+
+        if (analysis.routeSegments != null) {
+            for (MemoryOptimizedGpxEvaluator.RouteSegmentResult segment : analysis.routeSegments) {
+                if (segment.points == null || segment.points.isEmpty()) continue;
+
+                for (GeoPoint point : segment.points) {
+                    double distance = analysis.steepestPoint.distanceToAsDouble(point);
+                    if (distance < 500) {
+                        Polyline contextLine = new Polyline();
+                        contextLine.setPoints(segment.points);
+                        contextLine.setWidth(6.0f);
+                        contextLine.setColor(Color.parseColor("#FF5722"));
+                        elevationMapView.getOverlays().add(contextLine);
+                        break;
+                    }
+                }
+            }
+        }
+
+        parent.addView(elevationMapView);
+
+        if (!analysis.steepestLocationDescription.equals("Unknown")) {
+            addSpacing(parent, context, 4);
+            TextView locationText = new TextView(context);
+            locationText.setText("📍 " + analysis.steepestLocationDescription);
+            locationText.setTextSize(12f);
+            locationText.setTextColor(Color.parseColor("#666666"));
+            parent.addView(locationText);
+        }
+    }
+
+    private static TextView createSlopeWarning(Context context, double maxSlope) {
+        TextView warning = new TextView(context);
+        warning.setTextSize(13f);
+        warning.setTypeface(Typeface.DEFAULT_BOLD);
+
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(dpToPx(context, 8));
+
+        if (maxSlope > 15.0) {
+            warning.setText("⚠️ EXTREME: Very steep slopes! Consider alternative route for bikepacking.");
+            warning.setTextColor(Color.parseColor("#D32F2F"));
+            bg.setColor(Color.parseColor("#FFEBEE"));
+        } else if (maxSlope > 12.0) {
+            warning.setText("⚠️ WARNING: Steep slopes may be challenging with bikepacking gear.");
+            warning.setTextColor(Color.parseColor("#F57C00"));
+            bg.setColor(Color.parseColor("#FFF3E0"));
+        } else {
+            warning.setText("ℹ️ NOTE: Moderate slopes - manageable with proper gearing.");
+            warning.setTextColor(TEXT_COLOR);
+            bg.setColor(Color.parseColor("#E8F5E9"));
+        }
+
+        warning.setBackground(bg);
+        warning.setPadding(dpToPx(context, 12), dpToPx(context, 8),
+                dpToPx(context, 12), dpToPx(context, 8));
+
+        return warning;
+    }
+
+    private static LinearLayout createAssessmentCard(Context context, MemoryOptimizedGpxEvaluator.OptimizedRouteAnalysis analysis) {
+        LinearLayout card = createCard(context);
+        LinearLayout content = new LinearLayout(context);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dpToPx(context, 16), dpToPx(context, 16),
+                dpToPx(context, 16), dpToPx(context, 16));
+
+        TextView sectionTitle = new TextView(context);
+        sectionTitle.setText("✅ Route Assessment");
+        sectionTitle.setTextSize(16f);
+        sectionTitle.setTypeface(Typeface.DEFAULT_BOLD);
+        sectionTitle.setTextColor(TEXT_COLOR);
+        content.addView(sectionTitle);
+
+        addSpacing(content, context, 12);
+
+        TextView assessmentText = new TextView(context);
+        assessmentText.setText(analysis.getQualityAssessment());
+        assessmentText.setTextSize(15f);
+        assessmentText.setLineSpacing(dpToPx(context, 4), 1.2f);
+
+        if (analysis.greenPercentage >= 60) {
+            assessmentText.setTextColor(Color.parseColor("#2E7D32"));
+        } else if (analysis.greenPercentage + analysis.yellowPercentage >= 70) {
+            assessmentText.setTextColor(Color.parseColor("#F57C00"));
+        } else {
+            assessmentText.setTextColor(Color.parseColor("#C62828"));
+        }
+
+        content.addView(assessmentText);
+        card.addView(content);
+        return card;
+    }
+
+    private static void addActionButtons(LinearLayout container, Context context,
+                                         MemoryOptimizedGpxEvaluator.OptimizedRouteAnalysis analysis) {
+        LinearLayout buttonRow = new LinearLayout(context);
+        buttonRow.setOrientation(LinearLayout.HORIZONTAL);
+        buttonRow.setWeightSum(2f);
+
+        Button shareButton = createModernButton(context, "Share Analysis", true);
+        shareButton.setOnClickListener(v -> shareAnalysis(context, analysis));
+        shareButton.setLayoutParams(new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        Button exportButton = createModernButton(context, "Export Report", false);
+        exportButton.setOnClickListener(v -> {
+            android.widget.Toast.makeText(context, "Export feature coming soon!",
+                    android.widget.Toast.LENGTH_SHORT).show();
+        });
+        exportButton.setLayoutParams(new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        LinearLayout.LayoutParams marginParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        marginParams.setMargins(dpToPx(context, 4), 0, dpToPx(context, 4), 0);
+        shareButton.setLayoutParams(marginParams);
+
+        LinearLayout.LayoutParams marginParams2 = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        marginParams2.setMargins(dpToPx(context, 4), 0, dpToPx(context, 4), 0);
+        exportButton.setLayoutParams(marginParams2);
+
+        buttonRow.addView(shareButton);
+        buttonRow.addView(exportButton);
+
+        LinearLayout.LayoutParams buttonRowParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        buttonRow.setLayoutParams(buttonRowParams);
+
+        container.addView(buttonRow);
+    }
+
+    private static void addMetricRow(Context context, LinearLayout parent,
+                                     String label, String value, int valueColor) {
+        LinearLayout row = new LinearLayout(context);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+
+        TextView labelView = new TextView(context);
+        labelView.setText(label + ":");
+        labelView.setTextSize(14f);
+        labelView.setTextColor(Color.parseColor("#666666"));
+        labelView.setLayoutParams(new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView valueView = new TextView(context);
+        valueView.setText(value);
+        valueView.setTextSize(16f);
+        valueView.setTypeface(Typeface.DEFAULT_BOLD);
+        valueView.setTextColor(valueColor);
+        valueView.setGravity(Gravity.END);
+
+        row.addView(labelView);
+        row.addView(valueView);
+        parent.addView(row);
     }
 
     private static void showSegmentDetails(Context context, MemoryOptimizedGpxEvaluator.RouteSegmentResult segment) {
@@ -237,190 +871,69 @@ public class MemoryOptimizedGpxAnalysisDialog {
         builder.show();
     }
 
-    private static void addMapLegend(LinearLayout container, Context context) {
-        TextView legendTitle = new TextView(context);
-        legendTitle.setText("Map Legend:");
-        legendTitle.setTextSize(14f);
-        legendTitle.setTypeface(Typeface.DEFAULT_BOLD);
-        legendTitle.setTextColor(TEXT_COLOR);
-        legendTitle.setPadding(16, 8, 16, 4);
-        container.addView(legendTitle);
+    private static void shareAnalysis(Context context, MemoryOptimizedGpxEvaluator.OptimizedRouteAnalysis analysis) {
+        StringBuilder shareText = new StringBuilder();
+        shareText.append("📊 GPX Route Analysis Results\n");
+        shareText.append("═══════════════════════════\n\n");
+        shareText.append(String.format("🚴 Bike Type: %s\n", analysis.analyzedForBikeType.getDisplayName()));
+        shareText.append(String.format("📏 Total Distance: %.2f km\n", analysis.totalDistance));
+        shareText.append(String.format("📊 Data Coverage: %.1f%%\n\n", analysis.dataCoveragePercentage));
 
-        LinearLayout legendContainer = new LinearLayout(context);
-        legendContainer.setOrientation(LinearLayout.HORIZONTAL);
-        legendContainer.setPadding(16, 0, 16, 16);
+        shareText.append("🛣️ Road Quality:\n");
+        shareText.append(String.format("🟢 Excellent: %.2f km (%.1f%%)\n", analysis.greenDistance, analysis.greenPercentage));
+        shareText.append(String.format("🟡 Decent: %.2f km (%.1f%%)\n", analysis.yellowDistance, analysis.yellowPercentage));
+        shareText.append(String.format("🔴 Poor: %.2f km (%.1f%%)\n", analysis.redDistance, analysis.redPercentage));
+        shareText.append(String.format("⚪ Unknown: %.2f km (%.1f%%)\n\n", analysis.unknownDistance, analysis.unknownPercentage));
 
-        addLegendItem(legendContainer, context, "Excellent", Color.parseColor("#4CAF50"));
-        addLegendItem(legendContainer, context, "Decent", Color.parseColor("#FF9800"));
-        addLegendItem(legendContainer, context, "Poor", Color.parseColor("#F44336"));
-        addLegendItem(legendContainer, context, "Unknown", Color.parseColor("#9E9E9E"));
+        shareText.append(String.format("✅ Assessment: %s\n", analysis.getQualityAssessment()));
 
-        container.addView(legendContainer);
-    }
+        if (analysis.hasElevationData) {
+            shareText.append(String.format("⛰️ Elevation: %s\n", analysis.getElevationAssessment()));
 
-    private static void addLegendItem(LinearLayout parent, Context context, String label, int color) {
-        LinearLayout item = new LinearLayout(context);
-        item.setOrientation(LinearLayout.HORIZONTAL);
-        item.setPadding(0, 0, 16, 0);
-
-        // Color box
-        TextView colorBox = new TextView(context);
-        colorBox.setText("■ ");
-        colorBox.setTextSize(16f);
-        colorBox.setTextColor(color);
-
-        // Label
-        TextView labelText = new TextView(context);
-        labelText.setText(label);
-        labelText.setTextSize(12f);
-        labelText.setTextColor(TEXT_COLOR);
-        labelText.setPadding(4, 0, 0, 0);
-
-        item.addView(colorBox);
-        item.addView(labelText);
-        parent.addView(item);
-    }
-
-    private static void addElevationCard(LinearLayout container, Context context,
-                                         MemoryOptimizedGpxEvaluator.OptimizedRouteAnalysis analysis) {
-        addSectionCard(container, "Elevation Profile", LIGHT_BACKGROUND);
-
-        // Max slope with prominent display
-        LinearLayout slopeContainer = new LinearLayout(context);
-        slopeContainer.setOrientation(LinearLayout.HORIZONTAL);
-        slopeContainer.setPadding(16, 12, 16, 8);
-        slopeContainer.setWeightSum(1.0f);
-
-        TextView slopeLabel = new TextView(context);
-        slopeLabel.setText("Steepest Slope:");
-        slopeLabel.setTextSize(16f);
-        slopeLabel.setTextColor(TEXT_COLOR);
-        slopeLabel.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.5f));
-
-        TextView slopeValue = new TextView(context);
-        slopeValue.setText(String.format(Locale.US, "%.1f%%", analysis.maxSlope));
-        slopeValue.setTextSize(24f);
-        slopeValue.setTypeface(Typeface.DEFAULT_BOLD);
-        slopeValue.setTextColor(getSlopeColor(analysis.maxSlope));
-        slopeValue.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.5f));
-
-        slopeContainer.addView(slopeLabel);
-        slopeContainer.addView(slopeValue);
-        container.addView(slopeContainer);
-
-        // Steepest Point Map
-        if (analysis.steepestPoint != null) {
-            addSteepestPointMap(container, context, analysis);
+            if (analysis.steepestPoint != null) {
+                shareText.append(String.format("📍 Steepest climb: %.1f%% at %.6f, %.6f\n",
+                        analysis.maxSlope,
+                        analysis.steepestPoint.getLatitude(),
+                        analysis.steepestPoint.getLongitude()));
+            }
         }
 
-        // Location text
-        if (analysis.steepestPoint != null && !analysis.steepestLocationDescription.equals("Unknown")) {
-            TextView locationText = new TextView(context);
-            locationText.setText("Location: " + analysis.steepestLocationDescription);
-            locationText.setTextSize(13f);
-            locationText.setTextColor(TEXT_COLOR);
-            locationText.setPadding(16, 0, 16, 8);
-            container.addView(locationText);
-        }
+        shareText.append("\n🚴 Generated by GRVL Finder");
 
-        // Assessment
-        TextView elevationAssessment = new TextView(context);
-        elevationAssessment.setText(analysis.getElevationAssessment());
-        elevationAssessment.setTextSize(14f);
-        elevationAssessment.setTextColor(getSlopeColor(analysis.maxSlope));
-        elevationAssessment.setPadding(16, 4, 16, 16);
-        container.addView(elevationAssessment);
+        Intent shareIntent = new Intent(Intent.ACTION_SEND);
+        shareIntent.setType("text/plain");
+        shareIntent.putExtra(Intent.EXTRA_TEXT, shareText.toString());
+        shareIntent.putExtra(Intent.EXTRA_SUBJECT, "GPX Route Analysis");
 
-        // Warnings for steep slopes
-        addSlopeWarnings(container, context, analysis);
+        context.startActivity(Intent.createChooser(shareIntent, "Share Route Analysis"));
     }
 
-    private static void addSteepestPointMap(LinearLayout container, Context context,
-                                            MemoryOptimizedGpxEvaluator.OptimizedRouteAnalysis analysis) {
-        TextView mapTitle = new TextView(context);
-        mapTitle.setText("Steepest Climb Location");
-        mapTitle.setTextSize(16f);
-        mapTitle.setTypeface(Typeface.DEFAULT_BOLD);
-        mapTitle.setTextColor(TEXT_COLOR);
-        mapTitle.setPadding(16, 12, 16, 8);
-        container.addView(mapTitle);
+    private static List<PolylineResult> convertSegmentsToPolylineResults(
+            List<MemoryOptimizedGpxEvaluator.RouteSegmentResult> segments) {
+        List<PolylineResult> results = new ArrayList<>();
 
-        // Create MapView for steepest point
-        MapView elevationMapView = new MapView(context);
-        LinearLayout.LayoutParams mapParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 400);
-        mapParams.setMargins(16, 8, 16, 16);
-        elevationMapView.setLayoutParams(mapParams);
-        elevationMapView.setBackgroundColor(CARD_BACKGROUND);
+        for (MemoryOptimizedGpxEvaluator.RouteSegmentResult segment : segments) {
+            if (segment.points != null && !segment.points.isEmpty()) {
+                Map<String, String> tags = new HashMap<>();
+                tags.put("surface", segment.surfaceType);
 
-        // Configure map
-        elevationMapView.setTileSource(TileSourceFactory.MAPNIK);
-        elevationMapView.setMultiTouchControls(true);
-        elevationMapView.setBuiltInZoomControls(true);
-        elevationMapView.getController().setZoom(16.0); // Higher zoom for detail
+                PolylineResult polyline = new PolylineResult(
+                        segment.points,
+                        segment.qualityScore,
+                        tags
+                );
 
-        // Center on steepest point
-        elevationMapView.getController().setCenter(analysis.steepestPoint);
-
-        // Add marker for steepest point
-        Marker steepestMarker = new Marker(elevationMapView);
-        steepestMarker.setPosition(analysis.steepestPoint);
-        steepestMarker.setTitle(String.format(Locale.US, "Steepest Climb: %.1f%%", analysis.maxSlope));
-        steepestMarker.setSnippet("Tap for details");
-
-        // Use a drawable that exists in all Android versions
-        steepestMarker.setIcon(context.getResources().getDrawable(android.R.drawable.ic_dialog_alert));
-
-        elevationMapView.getOverlays().add(steepestMarker);
-
-        // Add route line around the steep section if available
-        if (analysis.routeSegments != null) {
-            // Find segments near the steepest point and highlight them
-            for (MemoryOptimizedGpxEvaluator.RouteSegmentResult segment : analysis.routeSegments) {
-                if (segment.points == null || segment.points.isEmpty()) continue;
-
-                for (GeoPoint point : segment.points) {
-                    double distance = analysis.steepestPoint.distanceToAsDouble(point);
-                    if (distance < 500) { // Within 500m of steepest point
-                        Polyline contextLine = new Polyline();
-                        contextLine.setPoints(segment.points);
-                        contextLine.setWidth(6.0f);
-                        contextLine.setColor(Color.parseColor("#FF5722")); // Orange-red for context
-                        elevationMapView.getOverlays().add(contextLine);
-                        break;
-                    }
+                if (segment.slope >= 0) {
+                    polyline.setMaxSlope(segment.slope);
                 }
+
+                results.add(polyline);
             }
         }
 
-        container.addView(elevationMapView);
+        return results;
     }
 
-    private static void addSlopeWarnings(LinearLayout container, Context context,
-                                         MemoryOptimizedGpxEvaluator.OptimizedRouteAnalysis analysis) {
-        if (analysis.analyzedForBikeType.name().contains("BIKEPACKING") && analysis.maxSlope > 8.0) {
-            TextView warning = new TextView(context);
-            warning.setPadding(16, 8, 16, 16);
-            warning.setTextSize(14f);
-            warning.setTypeface(Typeface.DEFAULT_BOLD);
-            warning.setBackgroundColor(LIGHT_BACKGROUND);
-
-            if (analysis.maxSlope > 15.0) {
-                warning.setText("⚠️ EXTREME: Very steep slopes detected! Consider alternative route for bikepacking.");
-                warning.setTextColor(Color.parseColor("#D32F2F"));
-            } else if (analysis.maxSlope > 12.0) {
-                warning.setText("⚠️ WARNING: Steep slopes may be challenging with bikepacking gear.");
-                warning.setTextColor(Color.parseColor("#F57C00"));
-            } else {
-                warning.setText("ℹ️ NOTE: Moderate slopes - manageable with proper gearing.");
-                warning.setTextColor(TEXT_COLOR);
-            }
-
-            container.addView(warning);
-        }
-    }
-
-    // Helper methods to manage MapView lifecycle properly
     private static void resumeMapViews(ViewGroup container) {
         for (int i = 0; i < container.getChildCount(); i++) {
             View child = container.getChildAt(i);
@@ -443,216 +956,58 @@ public class MemoryOptimizedGpxAnalysisDialog {
         }
     }
 
-    private static void addSectionCard(LinearLayout container, String title, int backgroundColor) {
-        LinearLayout cardHeader = new LinearLayout(container.getContext());
-        cardHeader.setOrientation(LinearLayout.HORIZONTAL);
-        cardHeader.setBackgroundColor(backgroundColor);
-        cardHeader.setPadding(16, 12, 16, 12);
+    private static LinearLayout createCard(Context context) {
+        LinearLayout card = new LinearLayout(context);
+        card.setOrientation(LinearLayout.VERTICAL);
 
-        TextView sectionTitle = new TextView(container.getContext());
-        sectionTitle.setText(title);
-        sectionTitle.setTextSize(18f);
-        sectionTitle.setTypeface(Typeface.DEFAULT_BOLD);
-        sectionTitle.setTextColor(TEXT_COLOR);
+        GradientDrawable background = new GradientDrawable();
+        background.setColor(CARD_BG);
+        background.setCornerRadius(dpToPx(context, 16));
+        background.setStroke(dpToPx(context, 1), Color.parseColor("#E0E0E0"));
+        card.setBackground(background);
 
-        cardHeader.addView(sectionTitle);
-        container.addView(cardHeader, createMarginParams(0, 20, 0, 0));
+        return card;
     }
 
-    private static void addQualityBar(LinearLayout container, String label, double distance,
-                                      double percentage, int color, String description) {
-        Context context = container.getContext();
+    private static Button createModernButton(Context context, String text, boolean isPrimary) {
+        Button button = new Button(context);
+        button.setText(text);
+        button.setTextSize(15f);
+        button.setTypeface(Typeface.DEFAULT_BOLD);
+        button.setAllCaps(false);
 
-        LinearLayout qualityItem = new LinearLayout(context);
-        qualityItem.setOrientation(LinearLayout.VERTICAL);
-        qualityItem.setPadding(16, 12, 16, 12);
-        qualityItem.setBackgroundColor(CARD_BACKGROUND);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(dpToPx(context, 12));
 
-        // Label and value row
-        LinearLayout labelRow = new LinearLayout(context);
-        labelRow.setOrientation(LinearLayout.HORIZONTAL);
-        labelRow.setWeightSum(1.0f);
-
-        TextView labelView = new TextView(context);
-        labelView.setText(label);
-        labelView.setTextSize(16f);
-        labelView.setTypeface(Typeface.DEFAULT_BOLD);
-        labelView.setTextColor(color);
-        labelView.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.6f));
-
-        TextView valueView = new TextView(context);
-        valueView.setText(String.format(Locale.US, "%.2f km", distance));
-        valueView.setTextSize(16f);
-        valueView.setTypeface(Typeface.DEFAULT_BOLD);
-        valueView.setTextColor(color);
-        valueView.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.4f));
-
-        labelRow.addView(labelView);
-        labelRow.addView(valueView);
-        qualityItem.addView(labelRow);
-
-        // Percentage bar
-        LinearLayout barContainer = new LinearLayout(context);
-        barContainer.setOrientation(LinearLayout.HORIZONTAL);
-        barContainer.setBackgroundColor(LIGHT_BACKGROUND);
-        barContainer.setPadding(0, 8, 0, 8);
-
-        LinearLayout filledBar = new LinearLayout(context);
-        filledBar.setBackgroundColor(color);
-        int fillWidth = (int) (300 * percentage / 100);
-        LinearLayout.LayoutParams fillParams = new LinearLayout.LayoutParams(fillWidth, 8);
-        filledBar.setLayoutParams(fillParams);
-        barContainer.addView(filledBar);
-
-        qualityItem.addView(barContainer, createMarginParams(0, 4, 0, 4));
-
-        TextView percentageText = new TextView(context);
-        percentageText.setText(String.format(Locale.US, "%.1f%% - %s", percentage, description));
-        percentageText.setTextSize(13f);
-        percentageText.setTextColor(TEXT_COLOR);
-        qualityItem.addView(percentageText);
-
-        container.addView(qualityItem, createMarginParams(0, 2, 0, 2));
-    }
-
-    private static void addAssessmentCard(LinearLayout container, MemoryOptimizedGpxEvaluator.OptimizedRouteAnalysis analysis) {
-        addSectionCard(container, "Route Assessment", LIGHT_BACKGROUND);
-
-        TextView assessmentText = new TextView(container.getContext());
-        assessmentText.setText(analysis.getQualityAssessment());
-        assessmentText.setTextSize(16f);
-        assessmentText.setTypeface(Typeface.DEFAULT_BOLD);
-        assessmentText.setPadding(16, 12, 16, 16);
-        assessmentText.setLineSpacing(4, 1.2f);
-
-        // Color code assessment
-        if (analysis.greenPercentage >= 60) {
-            assessmentText.setTextColor(Color.parseColor("#2E7D32"));
-        } else if (analysis.greenPercentage + analysis.yellowPercentage >= 70) {
-            assessmentText.setTextColor(Color.parseColor("#F57C00"));
+        if (isPrimary) {
+            bg.setColor(ACCENT_COLOR);
+            button.setTextColor(Color.WHITE);
         } else {
-            assessmentText.setTextColor(Color.parseColor("#C62828"));
+            bg.setColor(Color.WHITE);
+            bg.setStroke(dpToPx(context, 2), ACCENT_COLOR);
+            button.setTextColor(ACCENT_COLOR);
         }
 
-        container.addView(assessmentText);
+        button.setBackground(bg);
+        button.setPadding(dpToPx(context, 20), dpToPx(context, 14),
+                dpToPx(context, 20), dpToPx(context, 14));
+
+        return button;
     }
 
-    private static void addAnalysisMethodCard(LinearLayout container, MemoryOptimizedGpxEvaluator.OptimizedRouteAnalysis analysis) {
-        addSectionCard(container, "Analysis Method", LIGHT_BACKGROUND);
-
-        TextView methodText = new TextView(container.getContext());
-        String methodDescription = String.format(Locale.US,
-                "Memory-Optimized Analysis:\n\n" +
-                        "• Processes route in small chunks to prevent crashes\n" +
-                        "• Analyzed %d roads across %d segments\n" +
-                        "• Uses same scoring system as Find Gravel\n" +
-                        "• Interactive maps show quality and elevation details\n\n" +
-                        "This method prioritizes consistent results and visual representation, " +
-                        "making it suitable for large routes and comprehensive analysis.",
-                analysis.totalRoadsInArea, analysis.totalSegmentsAnalyzed);
-
-        methodText.setText(methodDescription);
-        methodText.setTextSize(13f);
-        methodText.setTextColor(TEXT_COLOR);
-        methodText.setLineSpacing(4, 1.2f);
-        methodText.setPadding(16, 8, 16, 16);
-        container.addView(methodText);
+    private static void addSpacing(LinearLayout parent, Context context, int dp) {
+        View spacer = new View(context);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(context, dp));
+        spacer.setLayoutParams(params);
+        parent.addView(spacer);
     }
 
-    private static void addActionButtons(LinearLayout container, Context context,
-                                         MemoryOptimizedGpxEvaluator.OptimizedRouteAnalysis analysis) {
-        LinearLayout buttonContainer = new LinearLayout(context);
-        buttonContainer.setOrientation(LinearLayout.HORIZONTAL);
-        buttonContainer.setPadding(16, 24, 16, 8);
-        buttonContainer.setWeightSum(2.0f);
-
-        // Share button
-        Button shareButton = new Button(context);
-        shareButton.setText("Share Analysis");
-        shareButton.setTextSize(14f);
-        shareButton.setTextColor(Color.WHITE);
-        shareButton.setBackgroundColor(ACCENT_COLOR);
-        shareButton.setOnClickListener(v -> shareAnalysis(context, analysis));
-
-        // Export button (placeholder for future GPX export functionality)
-        Button exportButton = new Button(context);
-        exportButton.setText("Export Report");
-        exportButton.setTextSize(14f);
-        exportButton.setTextColor(TEXT_COLOR);
-        exportButton.setBackgroundColor(LIGHT_BACKGROUND);
-        exportButton.setOnClickListener(v -> {
-            android.widget.Toast.makeText(context, "Export feature coming soon!", android.widget.Toast.LENGTH_SHORT).show();
-        });
-
-        LinearLayout.LayoutParams buttonParams = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f);
-        buttonParams.setMargins(4, 0, 4, 0);
-        shareButton.setLayoutParams(buttonParams);
-        exportButton.setLayoutParams(buttonParams);
-
-        buttonContainer.addView(shareButton);
-        buttonContainer.addView(exportButton);
-        container.addView(buttonContainer);
+    private static int dpToPx(Context context, int dp) {
+        float density = context.getResources().getDisplayMetrics().density;
+        return Math.round(dp * density);
     }
 
-    private static void addMetricView(LinearLayout container, String label, String value, int color) {
-        LinearLayout metricLayout = new LinearLayout(container.getContext());
-        metricLayout.setOrientation(LinearLayout.HORIZONTAL);
-        metricLayout.setWeightSum(1.0f);
-        metricLayout.setPadding(16, 8, 16, 8);
-
-        TextView labelView = new TextView(container.getContext());
-        labelView.setText(label + ":");
-        labelView.setTextSize(15f);
-        labelView.setTextColor(TEXT_COLOR);
-        labelView.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.6f));
-
-        TextView valueView = new TextView(container.getContext());
-        valueView.setText(value);
-        valueView.setTextSize(15f);
-        valueView.setTypeface(Typeface.DEFAULT_BOLD);
-        valueView.setTextColor(color);
-        valueView.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.4f));
-
-        metricLayout.addView(labelView);
-        metricLayout.addView(valueView);
-        container.addView(metricLayout);
-    }
-
-    private static void shareAnalysis(Context context, MemoryOptimizedGpxEvaluator.OptimizedRouteAnalysis analysis) {
-        StringBuilder shareText = new StringBuilder();
-        shareText.append("GPX Route Analysis Results\n");
-        shareText.append("=========================\n\n");
-        shareText.append(String.format("Bike Type: %s\n", analysis.analyzedForBikeType.getDisplayName()));
-        shareText.append(String.format("Total Distance: %.2f km\n", analysis.totalDistance));
-        shareText.append(String.format("Data Coverage: %.1f%%\n\n", analysis.dataCoveragePercentage));
-
-        shareText.append("Road Quality:\n");
-        shareText.append(String.format("🟢 Excellent: %.2f km (%.1f%%)\n", analysis.greenDistance, analysis.greenPercentage));
-        shareText.append(String.format("🟡 Decent: %.2f km (%.1f%%)\n", analysis.yellowDistance, analysis.yellowPercentage));
-        shareText.append(String.format("🔴 Poor: %.2f km (%.1f%%)\n", analysis.redDistance, analysis.redPercentage));
-        shareText.append(String.format("⚪ Unknown: %.2f km (%.1f%%)\n\n", analysis.unknownDistance, analysis.unknownPercentage));
-
-        shareText.append(String.format("Assessment: %s\n", analysis.getQualityAssessment()));
-        shareText.append(String.format("Elevation: %s\n\n", analysis.getElevationAssessment()));
-
-        if (analysis.steepestPoint != null) {
-            shareText.append(String.format("Steepest climb: %.1f%% at %.6f, %.6f\n\n",
-                    analysis.maxSlope,
-                    analysis.steepestPoint.getLatitude(),
-                    analysis.steepestPoint.getLongitude()));
-        }
-
-        shareText.append("Generated by GRVL Finder");
-
-        Intent shareIntent = new Intent(Intent.ACTION_SEND);
-        shareIntent.setType("text/plain");
-        shareIntent.putExtra(Intent.EXTRA_TEXT, shareText.toString());
-        shareIntent.putExtra(Intent.EXTRA_SUBJECT, "GPX Route Analysis");
-
-        context.startActivity(Intent.createChooser(shareIntent, "Share Route Analysis"));
-    }
-
-    // Helper methods
     private static int getCoverageColor(double coverage) {
         if (coverage >= 80) return Color.parseColor("#4CAF50");
         else if (coverage >= 60) return Color.parseColor("#8BC34A");
@@ -666,12 +1021,5 @@ public class MemoryOptimizedGpxAnalysisDialog {
         else if (slope > 8.0) return Color.parseColor("#FFA000");
         else if (slope > 5.0) return Color.parseColor("#1976D2");
         else return Color.parseColor("#4CAF50");
-    }
-
-    private static LinearLayout.LayoutParams createMarginParams(int left, int top, int right, int bottom) {
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        params.setMargins(left, top, right, bottom);
-        return params;
     }
 }

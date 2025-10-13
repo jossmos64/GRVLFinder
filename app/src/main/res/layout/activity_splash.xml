@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:orientation="vertical"
     android:background="#FFFFFF"
     android:gravity="center"
@@ -38,6 +39,7 @@
         android:textSize="18sp"
         android:textColor="#FFFFFF"
         android:backgroundTint="#d0b58a"
+        app:cornerRadius="8dp"
         android:layout_marginTop="48dp" />
 
 </LinearLayout>

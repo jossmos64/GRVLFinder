@@ -2,6 +2,7 @@
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:background="#f2ead7"
     android:padding="16dp">
 
@@ -49,6 +50,7 @@
             android:layout_height="wrap_content"
             android:text="Privacy Policy"
             android:backgroundTint="#d0b58a"
+            app:cornerRadius="8dp"
             android:textColor="@android:color/white"
             android:padding="16dp"
             android:layout_marginBottom="12dp"/>
@@ -59,6 +61,7 @@
             android:layout_height="wrap_content"
             android:text="Third-Party Licenses &amp; Attributions"
             android:backgroundTint="#d0b58a"
+            app:cornerRadius="8dp"
             android:textColor="@android:color/white"
             android:padding="16dp"
             android:layout_marginBottom="32dp"/>
@@ -68,6 +71,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="Back to Map"
+            app:cornerRadius="8dp"
             android:backgroundTint="#475e41"
             android:textColor="@android:color/white"
             android:padding="16dp"/>

@@ -29,8 +29,29 @@ public class GpxExporter {
         void onError(String error);
     }
 
-    public static void exportRouteWithElevation(Context context, List<GeoPoint> route,
-                                                String filename, ExportCallback callback) {
+    /**
+     * Waypoint for GPX warnings
+     */
+    public static class GpxWaypoint {
+        public GeoPoint position;
+        public String name;
+        public String description;
+        public String symbol; // For GPS device icons
+
+        public GpxWaypoint(GeoPoint position, String name, String description) {
+            this.position = position;
+            this.name = name;
+            this.description = description;
+            this.symbol = "Flag, Red"; // Standard Garmin symbol for warnings
+        }
+    }
+
+    /**
+     * Export route with elevation and optional warning waypoints
+     */
+    public static void exportRouteWithWarnings(Context context, List<GeoPoint> route,
+                                               List<GpxWaypoint> warnings,
+                                               String filename, ExportCallback callback) {
         if (route == null || route.isEmpty()) {
             callback.onError("No route to export");
             return;
@@ -42,7 +63,7 @@ public class GpxExporter {
         }
 
         try {
-            String gpxContent = generateGpx(route);
+            String gpxContent = generateGpxWithWarnings(route, warnings);
             saveGpxToDownloads(context, gpxContent, filename, callback);
         } catch (Exception e) {
             e.printStackTrace();
@@ -50,17 +71,25 @@ public class GpxExporter {
         }
     }
 
+    public static void exportRouteWithElevation(Context context, List<GeoPoint> route,
+                                                String filename, ExportCallback callback) {
+        exportRouteWithWarnings(context, route, null, filename, callback);
+    }
+
     @Deprecated
     public static void exportRoute(Context context, List<GeoPoint> route, String filename, ExportCallback callback) {
         exportRouteWithElevation(context, route, filename, callback);
     }
 
-    private static String generateGpx(List<GeoPoint> route) {
+    /**
+     * Generate GPX XML with track and optional warning waypoints
+     */
+    private static String generateGpxWithWarnings(List<GeoPoint> route, List<GpxWaypoint> warnings) {
         SimpleDateFormat iso = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US);
         iso.setTimeZone(TimeZone.getTimeZone("UTC"));
         String now = iso.format(new Date());
 
-        StringBuilder sb = new StringBuilder(2048);
+        StringBuilder sb = new StringBuilder(4096);
         sb.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
         sb.append("<gpx version=\"1.1\" creator=\"GRVLFinder\" ")
                 .append("xmlns=\"http://www.topografix.com/GPX/1/1\" ")
@@ -70,9 +99,41 @@ public class GpxExporter {
 
         sb.append("  <metadata>\n");
         sb.append("    <time>").append(now).append("</time>\n");
-        sb.append("    <name>GRVL Route</name>\n");
+        sb.append("    <name>GRVL Route");
+        if (warnings != null && !warnings.isEmpty()) {
+            sb.append(" (").append(warnings.size()).append(" warnings)");
+        }
+        sb.append("</name>\n");
         sb.append("  </metadata>\n");
 
+        // Add warning waypoints BEFORE the track
+        if (warnings != null && !warnings.isEmpty()) {
+            for (int i = 0; i < warnings.size(); i++) {
+                GpxWaypoint wpt = warnings.get(i);
+                sb.append("  <wpt lat=\"").append(String.format(Locale.US, "%.6f", wpt.position.getLatitude()))
+                        .append("\" lon=\"").append(String.format(Locale.US, "%.6f", wpt.position.getLongitude()))
+                        .append("\">\n");
+
+                // Add elevation if available
+                double elevation = wpt.position.getAltitude();
+                if (!Double.isNaN(elevation)) {
+                    sb.append("    <ele>").append(String.format(Locale.US, "%.1f", elevation)).append("</ele>\n");
+                }
+
+                sb.append("    <time>").append(now).append("</time>\n");
+                sb.append("    <name>").append(xmlEscape(wpt.name)).append("</name>\n");
+
+                if (wpt.description != null && !wpt.description.isEmpty()) {
+                    sb.append("    <desc>").append(xmlEscape(wpt.description)).append("</desc>\n");
+                }
+
+                sb.append("    <sym>").append(wpt.symbol).append("</sym>\n");
+                sb.append("    <type>Warning</type>\n");
+                sb.append("  </wpt>\n");
+            }
+        }
+
+        // Add the track
         sb.append("  <trk>\n");
         sb.append("    <name>Route</name>\n");
         sb.append("    <trkseg>\n");
@@ -84,7 +145,6 @@ public class GpxExporter {
             String ts = iso.format(new Date(t));
 
             double elevation = pt.getAltitude();
-            // Keep elevation as-is (0 if not set, actual value if set)
             if (Double.isNaN(elevation)) {
                 elevation = 0.0;
             }
@@ -102,6 +162,18 @@ public class GpxExporter {
         sb.append("</gpx>\n");
 
         return sb.toString();
+    }
+
+    /**
+     * Escape special XML characters
+     */
+    private static String xmlEscape(String text) {
+        if (text == null) return "";
+        return text.replace("&", "&amp;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;")
+                .replace("\"", "&quot;")
+                .replace("'", "&apos;");
     }
 
     private static void saveGpxToDownloads(Context context, String gpxContent, String filename, ExportCallback callback) {

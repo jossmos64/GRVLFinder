@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/rootLayout"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
@@ -35,6 +36,7 @@
                 android:layout_height="wrap_content"
                 android:text="❓"
                 android:backgroundTint="#d0b58a"
+                app:cornerRadius="8dp"
                 android:textColor="@color/white"
                 android:layout_marginEnd="8dp"/>
 
@@ -45,6 +47,7 @@
                 android:layout_height="wrap_content"
                 android:text="📖"
                 android:backgroundTint="#d0b58a"
+                app:cornerRadius="8dp"
                 android:textColor="@color/white"/>
 
         </LinearLayout>
@@ -63,6 +66,7 @@
                 android:text="🚵‍♂️"
                 android:textSize="10dp"
                 android:backgroundTint="#d0b58a"
+                app:cornerRadius="8dp"
                 android:textColor="@color/white"
                 android:layout_marginEnd="8dp"/>
 
@@ -73,6 +77,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="⚙️"
+                app:cornerRadius="8dp"
                 android:backgroundTint="#d0b58a"
                 android:textColor="@color/white"/>
         </LinearLayout>
@@ -90,6 +95,7 @@
                 android:layout_height="wrap_content"
                 android:text="📊"
                 android:backgroundTint="#d0b58a"
+                app:cornerRadius="8dp"
                 android:textColor="@color/white"
                 android:layout_marginEnd="8dp"/>
 
@@ -100,6 +106,7 @@
                 android:layout_height="wrap_content"
                 android:text="☁️"
                 android:backgroundTint="#d0b58a"
+                app:cornerRadius="8dp"
                 android:textColor="@color/white"
                 android:contentDescription="Weather information"/>
         </LinearLayout>
@@ -117,6 +124,7 @@
                 android:text="💜"
                 android:contentDescription="Favorite Segments"
                 android:backgroundTint="#d0b58a"
+                app:cornerRadius="8dp"
                 android:textColor="@android:color/white"
                 android:layout_marginEnd="8dp"/>
 
@@ -126,6 +134,7 @@
                 android:layout_height="wrap_content"
                 android:text="✏️"
                 android:backgroundTint="#d0b58a"
+                app:cornerRadius="8dp"
                 android:textColor="@color/white"/>
 
 
@@ -137,6 +146,7 @@
             android:layout_height="wrap_content"
             android:text="🌧️"
             android:backgroundTint="#d0b58a"
+            app:cornerRadius="8dp"
             android:padding="8dp" />
 <!--        <LinearLayout-->
 <!--            android:layout_width="wrap_content"-->
@@ -267,6 +277,7 @@
         android:text="Find Gravel"
         android:fontFamily="@font/baloo_bhaina"
         android:textSize="18dp"
+        app:cornerRadius="8dp"
         android:backgroundTint="#d0b58a"
         android:textColor="@color/white"
         android:layout_gravity="bottom|center_horizontal"
