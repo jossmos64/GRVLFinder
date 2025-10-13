@@ -1,3 +1,130 @@
 <resources>
     <string name="app_name">GrvlFinder</string>
+    <string name="bike_type_title">Select Your Bicycle Type</string>
+    <string name="bike_type_subtitle">Choose the profile that matches your riding style</string>
+    <string name="use_elevation_data">Use elevation data for accurate slopes</string>
+    <string name="elevation_explanation">Increases accuracy but makes searching slower</string>
+    <string name="configure_criteria">⚙️ Configure Criteria</string>
+
+    <!-- Weather Legend -->
+    <string name="weather_legend_label">Weather</string>
+    <string name="weather_legend_press_find">Press Find Gravel</string>
+    <string name="weather_legend_no_data">No data</string>
+    <string name="weather_legend_loading">Loading…</string>
+    <string name="weather_legend_good">Good</string>
+    <string name="weather_legend_muddy">Muddy (%d days)</string>
+
+    <!-- Weather Dialog -->
+    <string name="weather_dialog_title_muddy">Muddy Conditions</string>
+    <string name="weather_dialog_title_good">Good Conditions</string>
+    <string name="weather_dialog_subtitle">Based on %d days analysis</string>
+    <string name="weather_dialog_precipitation_summary">Precipitation Summary</string>
+    <string name="weather_dialog_rainy_days">Rainy Days</string>
+    <string name="weather_dialog_total_rain">Total Rain</string>
+    <string name="weather_dialog_daily_breakdown">7-Day Breakdown</string>
+    <string name="weather_dialog_road_impact">Road Impact</string>
+    <string name="weather_dialog_close">Close</string>
+
+    <!-- Road Types -->
+    <string name="weather_road_type_dirt">Dirt/Earth Roads</string>
+    <string name="weather_road_type_gravel">Gravel Roads</string>
+    <string name="weather_road_type_paved">Paved Roads</string>
+
+    <!-- Road Conditions -->
+    <string name="weather_condition_high_mud_risk">High mud risk</string>
+    <string name="weather_condition_moderate_mud_risk">Moderate mud risk</string>
+    <string name="weather_condition_good">Good conditions</string>
+    <string name="weather_condition_no_impact">No impact</string>
+
+    <!-- Error Messages -->
+    <string name="weather_error_unavailable">Weather Data Unavailable</string>
+    <string name="weather_error_no_location">No location provided</string>
+    <string name="weather_error_no_viewport">No viewport provided</string>
+    <string name="weather_error_fetch_failed">Weather fetch failed</string>
+
+    <!-- Not Loaded -->
+    <string name="weather_not_loaded_title">Weather Data Not Loaded</string>
+    <string name="weather_not_loaded_message">Press the \"Find Gravel\" button to load weather data for your current map area.</string>
+    <string name="weather_not_loaded_info">💡 Weather data helps identify muddy road conditions after rain</string>
+
+    <!-- Warnings -->
+    <string name="weather_warning_high_risk">⚠️ High mud risk - %d rainy days recently</string>
+    <string name="weather_warning_moderate_risk">⚠️ Moderate mud risk - %d rainy days recently</string>
+    <string name="weather_warning_very_muddy">⚠️ May be very muddy - %d rainy days recently</string>
+    <string name="weather_warning_muddy">⚠️ May be muddy - %d rainy days recently</string>
+
+    <!-- Summary Messages -->
+    <string name="weather_summary_no_data">No weather data available</string>
+    <string name="weather_summary_disabled">Weather analysis disabled</string>
+    <string name="weather_summary_recent_rain">⚠️ Recent rain (%d days): Unpaved roads may be muddy</string>
+    <string name="weather_summary_good_conditions">✓ Good conditions: Limited recent rain</string>
+
+    <!-- Units -->
+    <string name="weather_unit_mm">mm</string>
+    <string name="weather_unit_days">days</string>
+
+    <!-- Segment Actions -->
+    <string name="segment_save">Save Segment</string>
+    <string name="segment_rename">Rename</string>
+    <string name="segment_delete">Delete</string>
+    <string name="segment_export">Export GPX</string>
+    <string name="segment_show_all">Show All</string>
+    <string name="segment_hide_all">Hide All</string>
+
+    <!-- Segment Labels -->
+    <string name="segment_distance">Distance</string>
+    <string name="segment_points">Points</string>
+    <string name="segment_saved_on">Saved On</string>
+    <string name="segment_elevation_gain">Elevation Gain</string>
+    <string name="segment_elevation_loss">Elevation Loss</string>
+    <string name="segment_category">Category</string>
+
+    <!-- Dialog Titles -->
+    <string name="segment_details_title">Segment Details</string>
+    <string name="segment_rename_title">Rename Segment</string>
+    <string name="segment_delete_title">Delete Segment?</string>
+    <string name="segment_manage_title">Manage Favorites</string>
+    <string name="segment_visibility_title">Segment Visibility</string>
+
+    <!-- Messages -->
+    <string name="segment_saved_success">Favorite segment saved: %s</string>
+    <string name="segment_deleted_success">Segment deleted</string>
+    <string name="segment_renamed_success">Segment renamed</string>
+    <string name="segment_exported_success">Segment exported to %s</string>
+    <string name="segment_no_favorites">No favorites yet</string>
+    <string name="segment_empty_list">You haven\'t saved any favorite segments yet. Start exploring and save your favorite gravel routes!</string>
+
+    <!-- Errors -->
+    <string name="segment_save_error">Failed to save segment: %s</string>
+    <string name="segment_delete_error">Failed to delete segment: %s</string>
+    <string name="segment_export_error">Failed to export segment: %s</string>
+    <string name="segment_load_error">Failed to load segment: %s</string>
+    <string name="segment_invalid_points">Not enough points to save</string>
+    <string name="segment_invalid_name">Name cannot be empty</string>
+
+    <!-- Confirmations -->
+    <string name="segment_delete_confirmation">Are you sure you want to delete:\n\n"%1$s"\n\nThis action cannot be undone.</string>
+
+    <!-- Hints -->
+    <string name="segment_name_hint">Enter segment name</string>
+    <string name="segment_search_hint">Search segments…</string>
+
+    <!-- Buttons -->
+    <string name="btn_save">Save</string>
+    <string name="btn_cancel">Cancel</string>
+    <string name="btn_delete">Delete</string>
+    <string name="btn_close">Close</string>
+    <string name="btn_ok">OK</string>
+    <string name="btn_refresh">Refresh</string>
+
+    <!-- Status -->
+    <string name="segment_visible">Visible</string>
+    <string name="segment_hidden">Hidden</string>
+    <string name="segment_count">%d segment(s)</string>
+    <string name="segment_visible_count">%d visible</string>
+    <string name="segment_hidden_count">%d hidden</string>
+
+    <!-- Categories -->
+    <string name="category_uncategorized">Uncategorized</string>
+    <string name="category_default">My Favorites</string>
 </resources>

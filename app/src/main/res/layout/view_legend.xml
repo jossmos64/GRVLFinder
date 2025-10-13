@@ -5,7 +5,7 @@
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
     android:background="#B3f2ead7"
-    android:padding="20dp">
+    android:padding="12dp">
 
     <TextView
         android:id="@+id/legendTitle"
@@ -13,7 +13,7 @@
         android:layout_height="wrap_content"
         android:text="Gravel Legend"
         android:fontFamily="@font/baloo_bhaina"
-        android:textSize="16sp"
+        android:textSize="13sp"
         android:textStyle="bold"
         android:textColor="#000000" />
 
@@ -21,20 +21,21 @@
         android:orientation="vertical"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:paddingTop="10dp">
+        android:paddingTop="6dp">
 
-        <!-- Groen -->
+        <!-- Green -->
         <LinearLayout
             android:orientation="horizontal"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:paddingTop="6dp"
-            android:paddingBottom="6dp">
+            android:paddingTop="3dp"
+            android:paddingBottom="3dp"
+            android:gravity="center_vertical">
 
             <ToggleButton
                 android:id="@+id/btnGreen"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
+                android:layout_width="28dp"
+                android:layout_height="28dp"
                 android:background="@drawable/btn_green_selector"
                 android:textOn=""
                 android:textOff=""
@@ -44,24 +45,26 @@
                 android:id="@+id/greenLabel"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="  Good Gravel"
+                android:text=" Good"
                 android:fontFamily="@font/baloo_bhaina"
                 android:textColor="#000000"
-                android:textSize="14sp" />
+                android:textSize="11sp"
+                android:layout_marginStart="6dp" />
         </LinearLayout>
 
-        <!-- Oranje -->
+        <!-- Yellow -->
         <LinearLayout
             android:orientation="horizontal"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:paddingTop="6dp"
-            android:paddingBottom="6dp">
+            android:paddingTop="3dp"
+            android:paddingBottom="3dp"
+            android:gravity="center_vertical">
 
             <ToggleButton
                 android:id="@+id/btnYellow"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
+                android:layout_width="28dp"
+                android:layout_height="28dp"
                 android:background="@drawable/btn_yellow_selector"
                 android:textOn=""
                 android:textOff=""
@@ -71,24 +74,26 @@
                 android:id="@+id/yellowLabel"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="  OK"
+                android:text=" OK"
                 android:fontFamily="@font/baloo_bhaina"
                 android:textColor="#000000"
-                android:textSize="14sp" />
+                android:textSize="11sp"
+                android:layout_marginStart="6dp" />
         </LinearLayout>
 
-        <!-- Rood -->
+        <!-- Red -->
         <LinearLayout
             android:orientation="horizontal"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:paddingTop="6dp"
-            android:paddingBottom="6dp">
+            android:paddingTop="3dp"
+            android:paddingBottom="3dp"
+            android:gravity="center_vertical">
 
             <ToggleButton
                 android:id="@+id/btnRed"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
+                android:layout_width="28dp"
+                android:layout_height="28dp"
                 android:background="@drawable/btn_red_selector"
                 android:textOn=""
                 android:textOff=""
@@ -98,10 +103,40 @@
                 android:id="@+id/redLabel"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="  No Go Zone"
+                android:text=" Avoid"
                 android:fontFamily="@font/baloo_bhaina"
                 android:textColor="#000000"
-                android:textSize="14sp" />
+                android:textSize="11sp"
+                android:layout_marginStart="6dp" />
+        </LinearLayout>
+
+        <!-- Blue (Asphalt) -->
+        <LinearLayout
+            android:orientation="horizontal"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingTop="3dp"
+            android:paddingBottom="3dp"
+            android:gravity="center_vertical">
+
+            <ToggleButton
+                android:id="@+id/btnBlue"
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:background="@drawable/btn_blue_selector"
+                android:textOn=""
+                android:textOff=""
+                android:checked="true" />
+
+            <TextView
+                android:id="@+id/blueLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text=" Asphalt"
+                android:fontFamily="@font/baloo_bhaina"
+                android:textColor="#000000"
+                android:textSize="11sp"
+                android:layout_marginStart="6dp" />
         </LinearLayout>
 
     </LinearLayout>

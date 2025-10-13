@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/elevation_card_root"
+    android:orientation="vertical"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_dialog_rounded"
+    android:padding="16dp">
+
+    <CheckBox
+        android:id="@+id/elevation_checkbox"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/use_elevation_data"
+        android:textSize="15sp"
+        android:textStyle="bold"
+        android:textColor="@color/text_color" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/elevation_explanation"
+        android:textSize="13sp"
+        android:textColor="#666666"
+        android:paddingStart="32dp"
+        android:paddingTop="4dp"/>
+</LinearLayout>

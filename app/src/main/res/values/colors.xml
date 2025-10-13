@@ -2,4 +2,87 @@
 <resources>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+    <color name="bg_color">#f2ead7</color>
+    <color name="text_color">#475e41</color>
+    <color name="accent_color">#d0b58a</color>
+    <color name="selected_bg">#E8DCC8</color>
+    <color name="button_text_secondary">#d0b58a</color>
+    <color name="risk_very_high">#DC143C</color>
+    <color name="risk_high">#FF4500</color>
+    <color name="risk_moderate">#FFA500</color>
+    <color name="risk_low">#228B22</color>
+    <color name="component_fine_particles">#8B4513</color>
+    <color name="component_moisture">#4169E1</color>
+    <color name="component_rainfall">#1E90FF</color>
+    <color name="component_terrain">#32CD32</color>
+    <color name="component_organic">#228B22</color>
+
+    <!-- Weather UI Colors -->
+    <color name="weather_card_background">#FFFFFF</color>
+    <color name="weather_card_border">#E0E0E0</color>
+    <color name="weather_loading_background">#FAFAFA</color>
+
+    <!-- Weather Status Colors -->
+    <color name="weather_good_text">#4CAF50</color>
+    <color name="weather_good_background">#E8F5E9</color>
+    <color name="weather_good_border">#81C784</color>
+
+    <color name="weather_warning_text">#FF6B35</color>
+    <color name="weather_warning_background">#FFF3E0</color>
+    <color name="weather_warning_border">#FFB74D</color>
+
+    <color name="weather_inactive_text">#9E9E9E</color>
+    <color name="weather_inactive_dot">#BDBDBD</color>
+
+    <!-- Dialog Colors -->
+    <color name="weather_dialog_background">#F5F5F5</color>
+    <color name="weather_dialog_card">#FFFFFF</color>
+
+    <color name="weather_gradient_muddy_start">#FF6B35</color>
+    <color name="weather_gradient_muddy_end">#F7931E</color>
+    <color name="weather_gradient_good_start">#4CAF50</color>
+    <color name="weather_gradient_good_end">#8BC34A</color>
+
+    <!-- Text Colors -->
+    <color name="weather_text_primary">#212121</color>
+    <color name="weather_text_secondary">#424242</color>
+    <color name="weather_text_tertiary">#757575</color>
+    <color name="weather_text_quaternary">#9E9E9E</color>
+
+    <!-- Rain indicator -->
+    <color name="weather_rain_bar">#2196F3</color>
+    <color name="weather_rain_bar_light">#BDBDBD</color>
+    <color name="weather_rain_bar_background">#E0E0E0</color>
+
+    <!-- Button Colors -->
+    <color name="weather_button_primary">#2196F3</color>
+
+    <!-- Status Indicators -->
+    <color name="weather_indicator_high_risk">#F44336</color>
+    <color name="weather_indicator_moderate_risk">#FF9800</color>
+    <color name="weather_indicator_no_risk">#4CAF50</color>
+
+    <!-- Segment-related colors -->
+    <color name="segment_purple">#9370DB</color>
+    <color name="segment_purple_overlay">#DD9370DB</color>
+    <color name="segment_accent">#D0B58A</color>
+    <color name="segment_visible_text">#9370DB</color>
+    <color name="segment_hidden_text">#888888</color>
+    <color name="segment_checkbox_visible">#D0B58A</color>
+    <color name="segment_checkbox_hidden">#999999</color>
+
+    <!-- Background colors -->
+    <color name="segment_dialog_background">#FFFFFF</color>
+    <color name="segment_header_background">#F5F5F5</color>
+    <color name="segment_item_background">#FFFFFF</color>
+
+    <!-- Text colors -->
+    <color name="segment_text_primary">#212121</color>
+    <color name="segment_text_secondary">#757575</color>
+    <color name="segment_text_tertiary">#9E9E9E</color>
+
+    <!-- Button colors -->
+    <color name="segment_button_primary">#9370DB</color>
+    <color name="segment_button_secondary">#D0B58A</color>
+    <color name="segment_button_danger">#E53935</color>
 </resources>

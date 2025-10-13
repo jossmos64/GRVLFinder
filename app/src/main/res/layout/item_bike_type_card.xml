@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/bike_type_card_root"
+    android:orientation="vertical"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="12dp"
+    android:background="@drawable/bg_dialog_rounded_selector"
+    android:padding="20dp">
+
+    <TextView
+        android:id="@+id/bike_type_name"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="18sp"
+        android:textStyle="bold"
+        android:textColor="@color/text_color" />
+
+    <TextView
+        android:id="@+id/bike_type_description"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="14sp"
+        android:textColor="#666666"
+        android:paddingTop="6dp" />
+
+    <TextView
+        android:id="@+id/bike_type_badge"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:textSize="12sp"
+        android:padding="4dp"
+        android:layout_marginTop="8dp"
+        android:background="@drawable/bg_badge"
+        android:textColor="@color/text_color" />
+
+    <Button
+        android:id="@+id/custom_button"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/configure_criteria"
+        android:layout_marginTop="12dp"
+        android:visibility="gone"
+        android:textSize="14sp"
+        android:textStyle="bold"
+        android:textColor="@color/accent_color"
+        android:background="@drawable/button_primary"/>
+</LinearLayout>

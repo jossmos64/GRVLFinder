@@ -29,7 +29,7 @@
 
         <!-- FLOW: 1. Splash Screen (First Entry Point) -->
         <activity
-            android:name=".SplashActivity"
+            android:name=".app_needs.SplashActivity"
             android:theme="@style/Theme.AppCompat.Light.NoActionBar"
             android:exported="true">
             <intent-filter>
@@ -40,7 +40,7 @@
 
         <!-- FLOW: 2. Legal Acceptance (Required before app access) -->
         <activity
-            android:name=".LegalAcceptanceActivity"
+            android:name=".legal.LegalAcceptanceActivity"
             android:theme="@style/Theme.AppCompat.Light.NoActionBar"
             android:screenOrientation="portrait"
             android:exported="false"
@@ -48,42 +48,42 @@
 
         <!-- FLOW: 3. Tutorial (First-time users only) -->
         <activity
-            android:name=".TutorialActivity"
+            android:name=".app_needs.TutorialActivity"
             android:theme="@style/Theme.AppCompat.Light.NoActionBar"
             android:screenOrientation="portrait"
             android:exported="false" />
 
         <activity
-            android:name=".ElevationSetupActivity"
+            android:name=".elevation.ElevationSetupActivity"
             android:exported="false"
             android:screenOrientation="portrait"
             android:theme="@style/Theme.GrvlFinder" />
 
         <!-- FLOW: 4. Main Activity (After legal acceptance) -->
         <activity
-            android:name=".MainActivity"
+            android:name=".gpx_analysis.MainActivity"
             android:exported="false" />
 
         <!-- Settings -->
         <activity
-            android:name=".SettingsActivity"
+            android:name=".bike_type.SettingsActivity"
             android:label="Settings"
-            android:parentActivityName=".MainActivity"
+            android:parentActivityName=".gpx_analysis.MainActivity"
             android:exported="false" />
 
         <activity
-            android:name=".PrivacyPolicyActivity"
+            android:name=".legal.PrivacyPolicyActivity"
             android:label="Privacy Policy"
             android:exported="false"/>
 
         <activity
-            android:name=".LicensesActivity"
+            android:name=".legal.LicensesActivity"
             android:label="Third-Party Licenses"
             android:exported="false"/>
 
         <!-- GPX Analyzer Activity with intent filters for file sharing -->
         <activity
-            android:name=".GpxAnalyzerActivity"
+            android:name=".gpx_analysis.GpxAnalyzerActivity"
             android:exported="true"
             android:label="GPX Route Analyzer">
 
@@ -158,7 +158,7 @@
 
         <!-- Strava Integration -->
         <activity
-            android:name=".StravaIntegrationActivity"
+            android:name=".strava.StravaIntegrationActivity"
             android:exported="true"
             android:launchMode="singleTop">
 
@@ -175,6 +175,13 @@
             </intent-filter>
 
         </activity>
+
+        <activity
+            android:name=".gpx_analysis.GpxAnalysisActivity"
+            android:label="Route Analysis"
+            android:theme="@style/Theme.AppCompat.Light.NoActionBar"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|keyboardHidden" />
 
     </application>
 </manifest>

@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:background="@color/bg_color"
+    android:padding="24dp">
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="⚙️"
+        android:textSize="48sp"
+        android:gravity="center" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Manage Favorites"
+        android:textSize="22sp"
+        android:textStyle="bold"
+        android:textColor="@color/text_color"
+        android:gravity="center"
+        android:paddingTop="8dp" />
+
+    <Space
+        android:layout_width="match_parent"
+        android:layout_height="24dp" />
+
+    <Button
+        android:id="@+id/btn_visibility"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="👁️ Show/Hide Favorites"
+        android:textSize="15sp"
+        android:textAllCaps="false"
+        android:background="@drawable/button_primary"
+        android:textColor="@android:color/white"
+        android:paddingVertical="14dp" />
+
+    <Button
+        android:id="@+id/btn_view_all"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="📋 View All Favorites"
+        android:textSize="15sp"
+        android:textAllCaps="false"
+        android:background="@drawable/button_secondary"
+        android:textColor="@color/accent_color"
+        android:paddingVertical="14dp" />
+
+    <Button
+        android:id="@+id/btn_refresh"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="🔄 Refresh Display"
+        android:textSize="15sp"
+        android:textAllCaps="false"
+        android:background="@drawable/button_secondary"
+        android:textColor="@color/accent_color"
+        android:paddingVertical="14dp" />
+
+    <Space
+        android:layout_width="match_parent"
+        android:layout_height="16dp" />
+
+    <Button
+        android:id="@+id/btn_close"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="Close"
+        android:textSize="15sp"
+        android:textAllCaps="false"
+        android:background="@drawable/button_secondary"
+        android:textColor="@color/accent_color"
+        android:paddingVertical="14dp" />
+</LinearLayout>

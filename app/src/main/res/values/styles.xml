@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <style name="DialogButton">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:padding">8dp</item>
+        <item name="android:background">?attr/selectableItemBackgroundBorderless</item>
+        <item name="android:textColor">?android:attr/textColorPrimary</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:minWidth">64dp</item>
+        <item name="android:gravity">center</item>
+    </style>
+
+    <style name="DialogButton.Filled">
+        <item name="android:backgroundTint">#d0b58a</item>
+        <item name="android:textColor">#FFFFFF</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:padding">8dp</item>
+    </style>
+
+    <style name="DialogButton.Outlined">
+        <item name="android:backgroundTint">#FFFFFF</item>
+        <item name="android:strokeColor">#d0b58a</item>
+        <item name="android:textColor">#d0b58a</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:padding">8dp</item>
+    </style>
+
+    <style name="PrimaryButton">
+        <item name="android:backgroundTint">#d0b58a</item>
+        <item name="android:textColor">@android:color/white</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="SecondaryButton">
+        <item name="android:backgroundTint">@android:color/white</item>
+        <item name="android:textColor">#d0b58a</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="AccentSeekBar" parent="Widget.AppCompat.SeekBar">
+        <item name="android:progressTint">#d0b58a</item>
+        <item name="android:progressBackgroundTint">#E0E0E0</item>
+        <item name="android:thumbTint">#d0b58a</item>
+        <item name="android:maxHeight">2dp</item>
+        <item name="android:minHeight">2dp</item>
+    </style>
+
+</resources>

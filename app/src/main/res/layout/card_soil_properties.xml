@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/soil_properties_container"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="16dp"
+    android:background="@drawable/bg_soil_card">
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="🔬 DETAILED SOIL PROPERTIES"
+        android:textSize="12sp"
+        android:textColor="#F57C00"
+        android:textStyle="bold" />
+
+    <Space
+        android:layout_width="match_parent"
+        android:layout_height="12dp" />
+
+    <!-- Texture Properties -->
+    <include
+        android:id="@+id/prop_texture_class"
+        layout="@layout/item_soil_property" />
+
+    <include
+        android:id="@+id/prop_clay"
+        layout="@layout/item_soil_property" />
+
+    <include
+        android:id="@+id/prop_silt"
+        layout="@layout/item_soil_property" />
+
+    <include
+        android:id="@+id/prop_sand"
+        layout="@layout/item_soil_property" />
+
+    <include
+        android:id="@+id/prop_coarse_fragments"
+        layout="@layout/item_soil_property"
+        android:visibility="gone" />
+
+    <Space
+        android:layout_width="match_parent"
+        android:layout_height="8dp" />
+
+    <!-- Physical Properties -->
+    <include
+        android:id="@+id/prop_bulk_density"
+        layout="@layout/item_soil_property" />
+
+    <include
+        android:id="@+id/prop_organic_carbon_0_5"
+        layout="@layout/item_soil_property" />
+
+    <include
+        android:id="@+id/prop_organic_carbon_5_15"
+        layout="@layout/item_soil_property" />
+
+    <Space
+        android:layout_width="match_parent"
+        android:layout_height="8dp" />
+
+    <!-- Water Retention -->
+    <include
+        android:id="@+id/prop_field_capacity"
+        layout="@layout/item_soil_property" />
+
+    <include
+        android:id="@+id/prop_wilting_point"
+        layout="@layout/item_soil_property" />
+
+    <include
+        android:id="@+id/prop_available_water"
+        layout="@layout/item_soil_property" />
+
+</LinearLayout>
