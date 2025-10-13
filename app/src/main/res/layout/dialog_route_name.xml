@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:orientation="vertical"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -46,6 +47,7 @@
             android:text="Annuleren"
             android:fontFamily="@font/baloo_bhaina"
             android:backgroundTint="#AAAAAA"
+            app:cornerRadius="8dp"
             android:textColor="@android:color/white"
             android:layout_marginEnd="8dp"/>
 
@@ -55,6 +57,7 @@
             android:layout_height="wrap_content"
             android:text="Opslaan"
             android:fontFamily="@font/baloo_bhaina"
+            app:cornerRadius="8dp"
             android:backgroundTint="#d0b58a"
             android:textColor="@android:color/white" />
 

@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:background="#f2ead7"
+        android:padding="24dp">
+
+        <!-- Header Emoji -->
+        <TextView
+            android:id="@+id/header_emoji"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textSize="64sp"
+            android:gravity="center" />
+
+        <!-- Title -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Enhanced Mud Analysis"
+            android:textSize="22sp"
+            android:textStyle="bold"
+            android:textColor="#475e41"
+            android:gravity="center"
+            android:paddingTop="8dp" />
+
+        <!-- Subtitle -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Comprehensive Soil &amp; Weather Data"
+            android:textSize="12sp"
+            android:textColor="#666666"
+            android:gravity="center"
+            android:paddingTop="4dp" />
+
+        <Space
+            android:layout_width="match_parent"
+            android:layout_height="16dp" />
+
+        <!-- Risk Card Container -->
+        <include
+            android:id="@+id/risk_card"
+            layout="@layout/card_risk_level" />
+
+        <Space
+            android:layout_width="match_parent"
+            android:layout_height="24dp" />
+
+        <!-- Components Card Container -->
+        <include
+            android:id="@+id/components_card"
+            layout="@layout/card_msi_components" />
+
+        <Space
+            android:layout_width="match_parent"
+            android:layout_height="24dp" />
+
+        <!-- Soil Properties Card Container -->
+        <include
+            android:id="@+id/soil_properties_card"
+            layout="@layout/card_soil_properties"
+            android:visibility="gone" />
+
+        <Space
+            android:id="@+id/soil_spacer"
+            android:layout_width="match_parent"
+            android:layout_height="24dp"
+            android:visibility="gone" />
+
+        <!-- Detailed Report -->
+        <TextView
+            android:id="@+id/detailed_report"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textSize="13sp"
+            android:textColor="#333333"
+            android:typeface="monospace"
+            android:lineSpacingExtra="4dp" />
+
+        <Space
+            android:layout_width="match_parent"
+            android:layout_height="24dp" />
+
+        <!-- Attribution -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="📊 DATA SOURCES:\n\n• Soil: ISRIC SoilGrids © ISRIC (CC-BY 4.0)\n  - 16 GeoTIFF rasters (offline)\n  - Clay, silt, sand fractions\n  - Bulk density &amp; coarse fragments\n  - Organic carbon content\n  - Volumetric water capacity\n• Weather: Open-Meteo © Open-Meteo (CC-BY 4.0)\n• Elevation: SRTM (Public Domain)\n• Map: © OpenStreetMap contributors (ODbL 1.0)"
+            android:textSize="10sp"
+            android:textColor="#666666"
+            android:lineSpacingExtra="2dp" />
+
+        <Space
+            android:layout_width="match_parent"
+            android:layout_height="24dp" />
+
+        <!-- Close Button -->
+        <Button
+            android:id="@+id/close_button"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Close"
+            android:textSize="15sp"
+            android:textStyle="bold"
+            android:textAllCaps="false"
+            android:background="@drawable/button_secondary"
+            android:textColor="@color/button_text_secondary"
+            android:padding="14dp" />
+
+    </LinearLayout>
+
+</ScrollView>

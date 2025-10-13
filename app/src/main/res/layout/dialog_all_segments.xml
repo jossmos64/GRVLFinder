@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/dialog_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="#f2ead7"
+    android:padding="16dp">
+
+    <!-- Header -->
+    <TextView
+        android:id="@+id/tvHeader"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Show/Hide All Segments"
+        android:textSize="24sp"
+        android:textColor="#475e41"
+        android:gravity="center"
+        android:textStyle="bold"
+        android:paddingTop="24dp"
+        android:paddingBottom="16dp" />
+
+    <!-- Search box -->
+    <EditText
+        android:id="@+id/etSearch"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:hint="🔍 Search segments..."
+        android:textColor="#475e41"
+        android:textColorHint="#999999"
+        android:background="@drawable/bg_dialog_rounded"
+        android:padding="12dp"
+        android:layout_marginBottom="8dp" />
+
+    <!-- ListView -->
+    <ListView
+        android:id="@+id/lvSegments"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:divider="@null"
+        android:dividerHeight="4dp"
+        android:paddingBottom="16dp" />
+
+    <!-- Button row -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:weightSum="3"
+        android:gravity="center">
+
+        <Button
+            android:id="@+id/btnHideAll"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Hide All"
+            style="@style/DialogButton.Outlined" />
+
+        <Button
+            android:id="@+id/btnShowAll"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Show All"
+            style="@style/DialogButton.Filled" />
+
+        <Button
+            android:id="@+id/btnClose"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Close"
+            style="@style/DialogButton.Outlined" />
+    </LinearLayout>
+
+</LinearLayout>

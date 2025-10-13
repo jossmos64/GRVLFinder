@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="16dp"
+    android:background="@drawable/bg_card_white">
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="MSI COMPONENT BREAKDOWN"
+        android:textSize="12sp"
+        android:textColor="#666666"
+        android:textStyle="bold"
+        android:gravity="center" />
+
+    <Space
+        android:layout_width="match_parent"
+        android:layout_height="12dp" />
+
+    <!-- Component Bar 1: Fine Particles -->
+    <include
+        android:id="@+id/component_fine_particles"
+        layout="@layout/item_component_bar" />
+
+    <!-- Component Bar 2: Moisture Retention -->
+    <include
+        android:id="@+id/component_moisture"
+        layout="@layout/item_component_bar" />
+
+    <!-- Component Bar 3: Recent Rainfall -->
+    <include
+        android:id="@+id/component_rainfall"
+        layout="@layout/item_component_bar" />
+
+    <!-- Component Bar 4: Poor Drainage -->
+    <include
+        android:id="@+id/component_terrain"
+        layout="@layout/item_component_bar" />
+
+    <!-- Component Bar 5: Organic Matter -->
+    <include
+        android:id="@+id/component_organic"
+        layout="@layout/item_component_bar" />
+
+</LinearLayout>
