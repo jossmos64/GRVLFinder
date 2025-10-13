@@ -2,6 +2,7 @@
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:background="#f2ead7"
     android:padding="16dp">
 
@@ -37,6 +38,7 @@
             android:layout_height="wrap_content"
             android:text="View Online"
             android:backgroundTint="#d0b58a"
+            app:cornerRadius="8dp"
             android:textColor="@android:color/white"
             android:padding="16dp"
             android:layout_marginBottom="12dp"/>
@@ -47,6 +49,7 @@
             android:layout_height="wrap_content"
             android:text="Back"
             android:backgroundTint="#475e41"
+            app:cornerRadius="8dp"
             android:textColor="@android:color/white"
             android:padding="16dp"
             android:layout_marginBottom="16dp"/>

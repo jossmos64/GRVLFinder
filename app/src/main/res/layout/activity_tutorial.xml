@@ -51,6 +51,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:layout_marginEnd="8dp"
+            app:cornerRadius="8dp"
             android:text="Skip"
             android:textColor="#FFFFFF"
             android:backgroundTint="#999999" />
@@ -61,6 +62,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:layout_marginStart="8dp"
+            app:cornerRadius="8dp"
             android:text="Next"
             android:textColor="#FFFFFF"
             android:backgroundTint="#d0b58a"/>

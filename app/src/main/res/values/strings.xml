@@ -1,3 +1,8 @@
 <resources>
     <string name="app_name">GrvlFinder</string>
+    <string name="bike_type_title">Select Your Bicycle Type</string>
+    <string name="bike_type_subtitle">Choose the profile that matches your riding style</string>
+    <string name="use_elevation_data">Use elevation data for accurate slopes</string>
+    <string name="elevation_explanation">Increases accuracy but makes searching slower</string>
+    <string name="configure_criteria">⚙️ Configure Criteria</string>
 </resources>

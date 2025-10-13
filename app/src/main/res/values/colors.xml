@@ -2,4 +2,18 @@
 <resources>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+    <color name="bg_color">#f2ead7</color>
+    <color name="text_color">#475e41</color>
+    <color name="accent_color">#d0b58a</color>
+    <color name="selected_bg">#E8DCC8</color>
+    <color name="button_text_secondary">#d0b58a</color>
+    <color name="risk_very_high">#DC143C</color>
+    <color name="risk_high">#FF4500</color>
+    <color name="risk_moderate">#FFA500</color>
+    <color name="risk_low">#228B22</color>
+    <color name="component_fine_particles">#8B4513</color>
+    <color name="component_moisture">#4169E1</color>
+    <color name="component_rainfall">#1E90FF</color>
+    <color name="component_terrain">#32CD32</color>
+    <color name="component_organic">#228B22</color>
 </resources>
