@@ -7,7 +7,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Improved elevation data processor that preserves accuracy while removing genuine errors
+ * FIXED: Minimal elevation processor - TRUST SRTM DATA!
+ * Only removes obvious GPS errors, preserves real terrain
  */
 public class ImprovedElevationProcessor {
     private static final String TAG = "ElevationProcessor";
@@ -15,17 +16,14 @@ public class ImprovedElevationProcessor {
     // Validation thresholds
     private static final double MIN_VALID_ELEVATION = -420.0;
     private static final double MAX_VALID_ELEVATION = 9000.0;
-    private static final double MAX_REALISTIC_SLOPE_PERCENT = 35.0;
-    private static final double MAX_SINGLE_JUMP_METERS = 15.0;
+    private static final double MAX_SINGLE_JUMP_METERS = 30.0; // Only remove extreme spikes
 
     // Processing parameters
     private static final double MIN_SEGMENT_LENGTH = 5.0;
-    private static final double SPIKE_DETECTION_WINDOW = 30.0;
-    private static final double SMOOTHING_WINDOW = 20.0;
     private static final double GAIN_LOSS_THRESHOLD = 2.0;
 
     /**
-     * Main processing pipeline - returns cleaned elevation data
+     * Main processing pipeline - MINIMAL cleaning, preserves terrain
      */
     public static ProcessedElevation processElevationData(List<GeoPoint> points) {
         if (points == null || points.size() < 2) {
@@ -50,34 +48,28 @@ public class ImprovedElevationProcessor {
 
         logElevationStats("Raw data", elevations);
 
-        // Replace invalid values
+        // ✅ ONLY do minimal cleaning - NO SMOOTHING!
         replaceInvalidValues(elevations, distances);
         logElevationStats("After invalid replacement", elevations);
 
-        // Remove single-point spikes
         removeSinglePointSpikes(elevations, distances);
         logElevationStats("After spike removal", elevations);
 
-        // Apply conservative smoothing
-        double[] smoothed = applyConservativeSmoothing(elevations, distances);
-        logElevationStats("After smoothing", smoothed);
-
-        // Validate slopes
-        validateAndFixSlopes(smoothed, distances);
-        logElevationStats("After slope validation", smoothed);
+        // ✅ REMOVED: No smoothing! SRTM data is already smooth
+        // ✅ REMOVED: No slope validation! Trust the data
 
         // Calculate metrics
-        ElevationMetrics metrics = calculateMetrics(smoothed, distances);
+        ElevationMetrics metrics = calculateMetrics(elevations, distances);
 
         Log.d(TAG, "=== Processing Complete ===");
         Log.d(TAG, metrics.toString());
 
         // Update original points
         for (int i = 0; i < points.size(); i++) {
-            points.get(i).setAltitude(smoothed[i]);
+            points.get(i).setAltitude(elevations[i]);
         }
 
-        return new ProcessedElevation(smoothed, distances, metrics);
+        return new ProcessedElevation(elevations, distances, metrics);
     }
 
     private static void replaceInvalidValues(double[] elevations, double[] distances) {
@@ -132,26 +124,29 @@ public class ImprovedElevationProcessor {
         return 0.0;
     }
 
+    /**
+     * ✅ FIXED: ONLY remove extreme single-point spikes (>30m)
+     * These are GPS errors, not real terrain features
+     */
     private static void removeSinglePointSpikes(double[] elevations, double[] distances) {
         int spikesRemoved = 0;
 
         for (int i = 1; i < elevations.length - 1; i++) {
-            double distBefore = distances[i] - distances[i-1];
-            double distAfter = distances[i+1] - distances[i];
-
-            if (distBefore > SPIKE_DETECTION_WINDOW || distAfter > SPIKE_DETECTION_WINDOW) {
-                continue;
-            }
-
             double jumpUp = elevations[i] - elevations[i-1];
             double jumpDown = elevations[i+1] - elevations[i];
 
-            boolean isSpike = Math.abs(jumpUp) > MAX_SINGLE_JUMP_METERS &&
+            // Only remove if:
+            // 1. EXTREME jump (>30m)
+            // 2. Direction reverses immediately
+            // 3. Jumps nearly cancel out (spike, not real climb)
+            boolean isExtremeSpike = Math.abs(jumpUp) > MAX_SINGLE_JUMP_METERS &&
                     Math.abs(jumpDown) > MAX_SINGLE_JUMP_METERS &&
                     (jumpUp * jumpDown < 0) &&
                     Math.abs(jumpUp + jumpDown) < MAX_SINGLE_JUMP_METERS * 0.5;
 
-            if (isSpike) {
+            if (isExtremeSpike) {
+                double distBefore = distances[i] - distances[i-1];
+                double distAfter = distances[i+1] - distances[i];
                 double totalDist = distBefore + distAfter;
                 double weight = distBefore / totalDist;
                 elevations[i] = elevations[i-1] * (1 - weight) + elevations[i+1] * weight;
@@ -160,112 +155,7 @@ public class ImprovedElevationProcessor {
         }
 
         if (spikesRemoved > 0) {
-            Log.d(TAG, "Removed " + spikesRemoved + " spikes");
-        }
-    }
-
-    private static double[] applyConservativeSmoothing(double[] elevations, double[] distances) {
-        double[] smoothed = new double[elevations.length];
-
-        for (int i = 0; i < elevations.length; i++) {
-            List<Integer> windowIndices = new ArrayList<>();
-            List<Double> windowWeights = new ArrayList<>();
-
-            for (int j = 0; j < elevations.length; j++) {
-                double dist = Math.abs(distances[j] - distances[i]);
-
-                if (dist <= SMOOTHING_WINDOW) {
-                    windowIndices.add(j);
-                    double weight = Math.exp(-(dist * dist) / (2 * SMOOTHING_WINDOW * SMOOTHING_WINDOW));
-                    windowWeights.add(weight);
-                }
-            }
-
-            double localSlope = calculateLocalSlope(elevations, distances, i, windowIndices);
-
-            if (Math.abs(localSlope) < 8.0) {
-                double weightedSum = 0.0;
-                double weightSum = 0.0;
-
-                for (int k = 0; k < windowIndices.size(); k++) {
-                    int idx = windowIndices.get(k);
-                    double weight = windowWeights.get(k);
-                    weightedSum += elevations[idx] * weight;
-                    weightSum += weight;
-                }
-
-                double smoothedValue = weightedSum / weightSum;
-                smoothed[i] = 0.7 * elevations[i] + 0.3 * smoothedValue;
-            } else {
-                smoothed[i] = elevations[i];
-            }
-        }
-
-        return smoothed;
-    }
-
-    private static double calculateLocalSlope(double[] elevations, double[] distances,
-                                              int centerIdx, List<Integer> windowIndices) {
-        if (windowIndices.size() < 2) return 0.0;
-
-        double sumX = 0, sumY = 0, sumXY = 0, sumX2 = 0;
-        int n = windowIndices.size();
-
-        for (int idx : windowIndices) {
-            double x = distances[idx] - distances[centerIdx];
-            double y = elevations[idx];
-            sumX += x;
-            sumY += y;
-            sumXY += x * y;
-            sumX2 += x * x;
-        }
-
-        double slope = (n * sumXY - sumX * sumY) / (n * sumX2 - sumX * sumX);
-        return Math.abs(slope) * 100.0;
-    }
-
-    private static void validateAndFixSlopes(double[] elevations, double[] distances) {
-        int fixed = 0;
-
-        for (int i = 1; i < elevations.length; i++) {
-            double horizontalDist = distances[i] - distances[i-1];
-
-            if (horizontalDist < MIN_SEGMENT_LENGTH) {
-                continue;
-            }
-
-            double elevationChange = Math.abs(elevations[i] - elevations[i-1]);
-            double slope = (elevationChange / horizontalDist) * 100.0;
-
-            if (slope > MAX_REALISTIC_SLOPE_PERCENT) {
-                int nextValidIdx = -1;
-                for (int j = i + 1; j < elevations.length; j++) {
-                    double testDist = distances[j] - distances[i-1];
-                    double testChange = Math.abs(elevations[j] - elevations[i-1]);
-                    double testSlope = (testChange / testDist) * 100.0;
-
-                    if (testSlope <= MAX_REALISTIC_SLOPE_PERCENT) {
-                        nextValidIdx = j;
-                        break;
-                    }
-                }
-
-                if (nextValidIdx > 0) {
-                    double startElev = elevations[i-1];
-                    double endElev = elevations[nextValidIdx];
-                    double totalDist = distances[nextValidIdx] - distances[i-1];
-
-                    for (int k = i; k < nextValidIdx; k++) {
-                        double ratio = (distances[k] - distances[i-1]) / totalDist;
-                        elevations[k] = startElev + ratio * (endElev - startElev);
-                        fixed++;
-                    }
-                }
-            }
-        }
-
-        if (fixed > 0) {
-            Log.d(TAG, "Fixed " + fixed + " unrealistic slopes");
+            Log.d(TAG, "Removed " + spikesRemoved + " extreme spikes");
         }
     }
 

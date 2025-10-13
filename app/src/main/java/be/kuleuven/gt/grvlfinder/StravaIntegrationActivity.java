@@ -396,6 +396,9 @@ public class StravaIntegrationActivity extends AppCompatActivity {
                     routesAdapter.addAll(routes);
                     routesAdapter.notifyDataSetChanged();
 
+                    // ADD THIS LINE:
+                    setListViewHeightBasedOnChildren(routesListView);
+
                     if (routes.isEmpty()) {
                         statusText.setText(
                                 "No routes found.\n\n" +
@@ -549,6 +552,28 @@ public class StravaIntegrationActivity extends AppCompatActivity {
 
         builder.setNegativeButton("OK", null);
         builder.show();
+    }
+
+    private void setListViewHeightBasedOnChildren(ListView listView) {
+        ArrayAdapter adapter = (ArrayAdapter) listView.getAdapter();
+        if (adapter == null) {
+            return;
+        }
+
+        int totalHeight = 0;
+        for (int i = 0; i < adapter.getCount(); i++) {
+            View listItem = adapter.getView(i, null, listView);
+            listItem.measure(
+                    View.MeasureSpec.makeMeasureSpec(listView.getWidth(), View.MeasureSpec.UNSPECIFIED),
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+            );
+            totalHeight += listItem.getMeasuredHeight();
+        }
+
+        ViewGroup.LayoutParams params = listView.getLayoutParams();
+        params.height = totalHeight + (listView.getDividerHeight() * (adapter.getCount() - 1));
+        listView.setLayoutParams(params);
+        listView.requestLayout();
     }
 
     private void openRouteInStrava(StravaApiManager.StravaRoute route) {

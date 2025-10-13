@@ -166,22 +166,25 @@ public class EnhancedPolylineDetailsDialog {
 
         if (points != null && points.size() >= 2) {
             // Check if we have elevation data
-            boolean hasElevation = false;
+            int elevCount = 0;
             for (GeoPoint p : points) {
-                if (p.getAltitude() != 0.0) {
-                    hasElevation = true;
-                    break;
-                }
+                if (p.getAltitude() != 0.0) elevCount++;
             }
 
-            if (!hasElevation) {
-                // Fetch elevation data using offline service
+            Log.d("EnhancedDialog", String.format("Elevation graph: %d/%d points have elevation data",
+                    elevCount, points.size()));
+
+            if (elevCount > points.size() / 2) {
+                // We have sufficient elevation data - show graph immediately
+                addElevationGraph(context, content, points);
+            } else {
+                // Need to fetch elevation data
                 ProgressBar progressBar = new ProgressBar(context);
                 progressBar.setIndeterminate(true);
                 content.addView(progressBar);
 
                 TextView loadingText = new TextView(context);
-                loadingText.setText("Loading elevation data...");
+                loadingText.setText("Loading elevation data from SRTM tiles...");
                 loadingText.setTextSize(12f);
                 loadingText.setTextColor(Color.parseColor("#666666"));
                 loadingText.setGravity(Gravity.CENTER);
@@ -193,12 +196,25 @@ public class EnhancedPolylineDetailsDialog {
                     content.removeView(progressBar);
                     content.removeView(loadingText);
 
-                    // Add graph
-                    addElevationGraph(context, content, updatedPoints);
+                    // Check if we got data
+                    int newElevCount = 0;
+                    for (GeoPoint p : updatedPoints) {
+                        if (p.getAltitude() != 0.0) newElevCount++;
+                    }
+
+                    if (newElevCount > 0) {
+                        // Add graph
+                        addElevationGraph(context, content, updatedPoints);
+                    } else {
+                        // Still no data
+                        TextView noData = new TextView(context);
+                        noData.setText("No SRTM tiles available for this area.\nDownload tiles in Settings → Elevation Data.");
+                        noData.setTextSize(13f);
+                        noData.setTextColor(Color.parseColor("#F44336"));
+                        noData.setGravity(Gravity.CENTER);
+                        content.addView(noData);
+                    }
                 });
-            } else {
-                // Already have elevation data
-                addElevationGraph(context, content, points);
             }
         } else {
             TextView noData = new TextView(context);
@@ -220,7 +236,7 @@ public class EnhancedPolylineDetailsDialog {
 
                 Log.d("ElevationDialog", "Starting elevation fetch for " + points.size() + " points");
 
-                // Fetch elevations for ALL points (not just samples) for accuracy
+                // Fetch elevations for ALL points
                 List<Double> rawElevations = new ArrayList<>();
                 for (int i = 0; i < points.size(); i++) {
                     GeoPoint point = points.get(i);
@@ -242,12 +258,14 @@ public class EnhancedPolylineDetailsDialog {
                     distances.add(cumulative);
                 }
 
-                Log.d("ElevationDialog", "Raw elevations: " + rawElevations.subList(0, Math.min(10, rawElevations.size())));
+                Log.d("ElevationDialog", "Raw elevations sample: " +
+                        rawElevations.subList(0, Math.min(5, rawElevations.size())));
 
                 // Use advanced cleaner for better spike removal
                 List<Double> cleanedElevations = ElevationCleanerAdvanced.clean(rawElevations, distances);
 
-                Log.d("ElevationDialog", "Cleaned elevations: " + cleanedElevations.subList(0, Math.min(10, cleanedElevations.size())));
+                Log.d("ElevationDialog", "Cleaned elevations sample: " +
+                        cleanedElevations.subList(0, Math.min(5, cleanedElevations.size())));
 
                 // Set cleaned elevations on points
                 for (int i = 0; i < points.size() && i < cleanedElevations.size(); i++) {
@@ -259,7 +277,7 @@ public class EnhancedPolylineDetailsDialog {
                 for (GeoPoint p : points) {
                     if (p.getAltitude() != 0.0) nonZero++;
                 }
-                Log.d("ElevationDialog", "Set " + nonZero + "/" + points.size() + " non-zero elevations");
+                Log.d("ElevationDialog", "✓ Set " + nonZero + "/" + points.size() + " non-zero elevations");
 
                 // Return to main thread
                 ((android.app.Activity) context).runOnUiThread(() -> {
@@ -636,8 +654,37 @@ public class EnhancedPolylineDetailsDialog {
         addSpacing(content, context, 12);
 
         List<GeoPoint> points = polylineResult.getPoints();
-        double maxSlope = polylineResult.getMaxSlopePercent();
-        double avgSlope = calculateAverageSlope(points);
+
+        // Calculate slopes DIRECTLY from points using ImprovedElevationProcessor
+        // This is the SAME logic the graph uses, so if graph works, this will work
+        double maxSlope = -1.0;
+        double avgSlope = -1.0;
+
+        if (points != null && points.size() >= 2) {
+            try {
+                // Use the EXACT same processor the graph uses
+                ImprovedElevationProcessor.ProcessedElevation processed =
+                        ImprovedElevationProcessor.processElevationData(points);
+
+                if (processed != null && processed.metrics != null) {
+                    maxSlope = processed.metrics.maxSlope;
+
+                    // Calculate average slope
+                    if (processed.metrics.totalDistance > 0) {
+                        double totalElevChange = processed.metrics.totalGain + processed.metrics.totalLoss;
+                        avgSlope = (totalElevChange / processed.metrics.totalDistance) * 100.0;
+                    }
+
+                    Log.d("SlopeCard", "✓ Calculated from processor: maxSlope=" + maxSlope + "%, avgSlope=" + avgSlope + "%");
+                } else {
+                    Log.e("SlopeCard", "✗ Processor returned null");
+                }
+            } catch (Exception e) {
+                Log.e("SlopeCard", "✗ Error processing elevation", e);
+            }
+        } else {
+            Log.e("SlopeCard", "✗ Not enough points: " + (points != null ? points.size() : 0));
+        }
 
         // Max Slope Row
         LinearLayout maxSlopeRow = new LinearLayout(context);

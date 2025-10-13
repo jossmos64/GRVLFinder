@@ -17,7 +17,11 @@ import android.widget.AdapterView;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 
+import org.osmdroid.util.GeoPoint;
+
 import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.List;
 
 public class GpxAnalyzerActivity extends AppCompatActivity {
     private static final String TAG = "GpxAnalyzerActivity";
@@ -1108,29 +1112,132 @@ public class GpxAnalyzerActivity extends AppCompatActivity {
         selectFileButton.setEnabled(false);
         progressBar.setVisibility(ProgressBar.VISIBLE);
         progressText.setVisibility(TextView.VISIBLE);
-        progressText.setText("Starting memory-optimized analysis...");
+        progressText.setText("Starting analysis...");
 
         BikeType currentBikeType = bikeTypeManager.getCurrentBikeType();
-        String analysisMessage = "Analyzing for " + currentBikeType.getDisplayName();
-        if (bikeTypeManager.shouldFetchElevationData() && !GpxParser.hasElevationData(loadedRoute.getPoints())) {
-            analysisMessage += "\nProcessing in chunks to prevent memory issues...";
-        }
-        progressText.setText(analysisMessage);
 
-        // Use the memory-optimized evaluator to prevent OOM crashes
-        MemoryOptimizedGpxEvaluator.analyzeGpxRouteOptimized(loadedRoute.getPoints(), bikeTypeManager,
+        // Check if route has elevation data
+        boolean hasElevation = GpxParser.hasElevationData(loadedRoute.getPoints());
+
+        if (!hasElevation) {
+            progressText.setText("Fetching offline elevation data...");
+
+            // Fetch elevation data using offline service
+            fetchOfflineElevationForRoute(loadedRoute.getPoints(), new ElevationFetchCallback() {
+                @Override
+                public void onSuccess(List<GeoPoint> routeWithElevation) {
+                    // Update the loaded route with elevation data
+                    // Create a new GpxRoute and set the fields manually
+                    GpxParser.GpxRoute updatedRoute = new GpxParser.GpxRoute();
+                    updatedRoute.setName(loadedRoute.getName());
+                    updatedRoute.setPoints(routeWithElevation);
+                    loadedRoute = updatedRoute;
+
+                    // Now proceed with analysis
+                    proceedWithAnalysis(currentBikeType);
+                }
+
+                @Override
+                public void onError(String error) {
+                    Log.w(TAG, "Elevation fetch failed: " + error);
+                    Toast.makeText(GpxAnalyzerActivity.this,
+                            "Could not fetch elevation data. Continuing without it.",
+                            Toast.LENGTH_LONG).show();
+
+                    // Proceed anyway without elevation
+                    proceedWithAnalysis(currentBikeType);
+                }
+            });
+        } else {
+            // Route already has elevation, proceed directly
+            proceedWithAnalysis(currentBikeType);
+        }
+    }
+
+    private interface ElevationFetchCallback {
+        void onSuccess(List<GeoPoint> routeWithElevation);
+        void onError(String error);
+    }
+
+    private void fetchOfflineElevationForRoute(List<GeoPoint> route, ElevationFetchCallback callback) {
+        new Thread(() -> {
+            try {
+                OfflineElevationService elevService = new OfflineElevationService(this);
+                List<GeoPoint> routeWithElevation = new ArrayList<>();
+
+                Log.d(TAG, "Fetching offline elevation for " + route.size() + " points");
+
+                // Fetch elevation for each point
+                for (int i = 0; i < route.size(); i++) {
+                    GeoPoint point = route.get(i);
+                    double elevation = elevService.getElevation(point);
+
+                    GeoPoint updatedPoint = new GeoPoint(point.getLatitude(), point.getLongitude());
+                    updatedPoint.setAltitude(elevation);
+                    routeWithElevation.add(updatedPoint);
+
+                    // Update progress every 50 points
+                    if (i % 50 == 0) {
+                        final int progress = i;
+                        runOnUiThread(() -> {
+                            progressText.setText(String.format("Fetching elevation: %d/%d points",
+                                    progress, route.size()));
+                        });
+                    }
+                }
+
+                // Calculate distances for cleaning
+                List<Double> distances = new ArrayList<>();
+                double cumulative = 0.0;
+                distances.add(0.0);
+                for (int i = 1; i < routeWithElevation.size(); i++) {
+                    cumulative += routeWithElevation.get(i-1).distanceToAsDouble(routeWithElevation.get(i));
+                    distances.add(cumulative);
+                }
+
+                // Extract and clean elevations
+                List<Double> rawElevations = new ArrayList<>();
+                for (GeoPoint p : routeWithElevation) {
+                    rawElevations.add(p.getAltitude());
+                }
+
+                List<Double> cleanedElevations = ElevationCleanerAdvanced.clean(rawElevations, distances);
+
+                // Apply cleaned elevations
+                for (int i = 0; i < routeWithElevation.size() && i < cleanedElevations.size(); i++) {
+                    routeWithElevation.get(i).setAltitude(cleanedElevations.get(i));
+                }
+
+                Log.d(TAG, "✅ Elevation data fetched and cleaned successfully");
+
+                runOnUiThread(() -> callback.onSuccess(routeWithElevation));
+
+            } catch (Exception e) {
+                Log.e(TAG, "Error fetching offline elevation", e);
+                runOnUiThread(() -> callback.onError(e.getMessage()));
+            }
+        }).start();
+    }
+
+    private void proceedWithAnalysis(BikeType currentBikeType) {
+        progressText.setText("Analyzing route for " + currentBikeType.getDisplayName() + "...");
+
+        // Use the memory-optimized evaluator
+        MemoryOptimizedGpxEvaluator.analyzeGpxRouteOptimized(
+                loadedRoute.getPoints(),
+                bikeTypeManager,
                 new MemoryOptimizedGpxEvaluator.OptimizedRouteAnalysisCallback() {
                     @Override
                     public void onAnalysisComplete(MemoryOptimizedGpxEvaluator.OptimizedRouteAnalysis analysis) {
                         runOnUiThread(() -> {
                             hideProgressUI();
 
-                            Log.d(TAG, String.format("Memory-optimized analysis complete: %.1f%% green, %.1f%% yellow, %.1f%% red, %.1f%% unknown (found %d roads total)",
+                            Log.d(TAG, String.format("Analysis complete: %.1f%% green, %.1f%% yellow, %.1f%% red, %.1f%% unknown",
                                     analysis.greenPercentage, analysis.yellowPercentage,
-                                    analysis.redPercentage, analysis.unknownPercentage, analysis.totalRoadsInArea));
+                                    analysis.redPercentage, analysis.unknownPercentage));
 
-                            // Show a simple result dialog (create this method below)
-                            showOptimizedAnalysisResults(analysis);
+                            // Show enhanced results dialog with elevation profile
+                            showEnhancedAnalysisResults(analysis);
                         });
                     }
 
@@ -1138,7 +1245,7 @@ public class GpxAnalyzerActivity extends AppCompatActivity {
                     public void onAnalysisError(String error) {
                         runOnUiThread(() -> {
                             hideProgressUI();
-                            Log.e(TAG, "Memory-optimized analysis failed: " + error);
+                            Log.e(TAG, "Analysis failed: " + error);
                             Toast.makeText(GpxAnalyzerActivity.this,
                                     "Analysis failed: " + error, Toast.LENGTH_LONG).show();
                         });
@@ -1152,6 +1259,11 @@ public class GpxAnalyzerActivity extends AppCompatActivity {
                         });
                     }
                 });
+    }
+
+    private void showEnhancedAnalysisResults(MemoryOptimizedGpxEvaluator.OptimizedRouteAnalysis analysis) {
+        // Pass the route points to the dialog for elevation profile
+        MemoryOptimizedGpxAnalysisDialog.showWithElevation(this, analysis, loadedRoute.getPoints());
     }
 
     // Add this method to GpxAnalyzerActivity.java to show results

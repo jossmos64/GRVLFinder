@@ -1,4 +1,3 @@
-// Updated MemoryOptimizedGpxEvaluator.java with ROBUST retry logic to ensure data ALWAYS arrives
 package be.kuleuven.gt.grvlfinder;
 
 import android.os.Handler;
@@ -428,26 +427,32 @@ public class MemoryOptimizedGpxEvaluator {
 
     private static void analyzeExistingElevationDataWithVisualization(List<RouteSegment> segments,
                                                                       OptimizedRouteAnalysis analysis) {
+        analysis.hasElevationData = false;
+
         for (RouteSegment segment : segments) {
             double a1 = segment.startPoint.getAltitude();
             double a2 = segment.endPoint.getAltitude();
 
-            if (Double.compare(a1, 0.0) == 0 && Double.compare(a2, 0.0) == 0) {
-                continue;
-            }
+            if (Double.compare(a1, 0.0) != 0 || Double.compare(a2, 0.0) != 0) {
+                analysis.hasElevationData = true;
 
-            double elevationDiff = Math.abs(a2 - a1);
-            if (segment.distance > 0) {
-                double slope = (elevationDiff / segment.distance) * 100.0;
-                segment.slope = slope;
-                if (slope > analysis.maxSlope) {
-                    analysis.maxSlope = slope;
-                    analysis.steepestPoint = segment.startPoint;
-                    analysis.steepestLocationDescription = String.format(Locale.US,
-                            "%.6f, %.6f", segment.startPoint.getLatitude(), segment.startPoint.getLongitude());
+                double elevationDiff = Math.abs(a2 - a1);
+                if (segment.distance > 0) {
+                    double slope = (elevationDiff / segment.distance) * 100.0;
+                    segment.slope = slope;
+
+                    if (slope > analysis.maxSlope) {
+                        analysis.maxSlope = slope;
+                        analysis.steepestPoint = segment.startPoint;
+                        analysis.steepestLocationDescription = String.format(Locale.US,
+                                "%.6f, %.6f", segment.startPoint.getLatitude(), segment.startPoint.getLongitude());
+                    }
                 }
             }
         }
+
+        Log.d(TAG, String.format("Elevation analysis: hasData=%b, maxSlope=%.1f%%",
+                analysis.hasElevationData, analysis.maxSlope));
     }
 
     private static List<RouteChunk> createRouteChunks(List<RouteSegment> segments) {

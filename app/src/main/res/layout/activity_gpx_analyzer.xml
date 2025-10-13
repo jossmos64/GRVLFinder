@@ -2,6 +2,7 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:orientation="vertical"
     android:background="#f2ead7"
     android:padding="20dp">
@@ -20,6 +21,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:backgroundTint="#475e41"
+            app:cornerRadius="8dp"
             android:text="Back"
             android:textColor="@color/white"
             android:textSize="18sp" />
@@ -45,7 +47,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:background="#FFFFFF"
+        android:background="@drawable/dialog_card_background"
         android:padding="15dp"
         android:layout_marginBottom="15dp"
         android:elevation="2dp">
@@ -65,6 +67,7 @@
             android:layout_height="wrap_content"
             android:text="📁 Choose GPX File"
             android:backgroundTint="#d0b58a"
+            app:cornerRadius="8dp"
             android:textColor="@color/white"
             android:layout_marginBottom="8dp" />
 
@@ -74,6 +77,7 @@
             android:layout_height="wrap_content"
             android:text="Choose from Strava"
             android:backgroundTint="#FC4C02"
+            app:cornerRadius="8dp"
             android:textColor="@color/white"
             android:gravity="center"
             android:layout_marginBottom="10dp" />
@@ -94,7 +98,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:background="#FFFFFF"
+        android:background="@drawable/dialog_card_background"
         android:padding="15dp"
         android:layout_marginBottom="15dp"
         android:elevation="2dp">
@@ -127,7 +131,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:background="#FFFFFF"
+        android:background="@drawable/dialog_card_background"
         android:padding="15dp"
         android:layout_marginBottom="15dp"
         android:elevation="2dp">
@@ -138,6 +142,7 @@
             android:layout_height="wrap_content"
             android:text="📊 Analyze Route"
             android:backgroundTint="#d0b58a"
+            app:cornerRadius="8dp"
             android:textColor="@color/white"
             android:textSize="16sp"
             android:layout_marginBottom="15dp"
@@ -168,7 +173,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:background="#FFFFFF"
+        android:background="@drawable/dialog_card_background"
         android:padding="15dp"
         android:elevation="2dp">
 
