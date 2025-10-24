@@ -16,6 +16,7 @@ import be.kuleuven.gt.grvlfinder.gpx_analysis.PolylineResult;
 import be.kuleuven.gt.grvlfinder.gpx_analysis.PremiumElevationGraphView;
 import be.kuleuven.gt.grvlfinder.gpx_analysis.ScoreCalculator;
 import be.kuleuven.gt.grvlfinder.routing.display.RouteDisplayManager;
+import be.kuleuven.gt.grvlfinder.routing.display.RoutePointManager;
 import be.kuleuven.gt.grvlfinder.routing.elevation.ElevationFetcher;
 import be.kuleuven.gt.grvlfinder.routing.graph.RoadGraphNode;
 import be.kuleuven.gt.grvlfinder.routing.graph.RoadNetworkGraph;
@@ -33,9 +34,11 @@ public class RouteManager {
     private final Context context;
     private final MapView mapView;
     private final RouteDisplayManager displayManager;
+    private final RoutePointManager pointManager;
     private final ElevationFetcher elevationFetcher;
 
     private List<GeoPoint> drawnRoute;
+    private List<GeoPoint> routeWaypoints; // User-placed waypoints
     private List<PolylineResult> roadNetwork;
     private RoadNetworkGraph graph;
     private PremiumElevationGraphView elevationGraphView;
@@ -43,6 +46,8 @@ public class RouteManager {
 
     private BikeTypeManager bikeTypeManager;
     private ScoreCalculator scoreCalculator;
+
+    private boolean isRecalculating = false;
 
     public interface RouteElevationUpdateListener {
         void onRouteElevationUpdated(List<GeoPoint> route);
@@ -52,8 +57,33 @@ public class RouteManager {
         this.mapView = mapView;
         this.context = mapView.getContext();
         this.displayManager = new RouteDisplayManager(mapView);
+        this.pointManager = new RoutePointManager(mapView);
         this.elevationFetcher = new ElevationFetcher(context);
         this.drawnRoute = new ArrayList<>();
+        this.routeWaypoints = new ArrayList<>();
+
+        setupPointManager();
+    }
+
+    private void setupPointManager() {
+        pointManager.setUpdateListener(new RoutePointManager.RoutePointUpdateListener() {
+            @Override
+            public void onRoutePointMoved(int pointIndex, GeoPoint oldPosition, GeoPoint newPosition) {
+                handleWaypointMoved(pointIndex, newPosition);
+            }
+
+            @Override
+            public void onRoutePointDragInProgress(int pointIndex, GeoPoint currentPosition) {
+                // Live preview while dragging - update waypoint position temporarily
+                if (pointIndex >= 0 && pointIndex < routeWaypoints.size()) {
+                    List<GeoPoint> tempWaypoints = new ArrayList<>(routeWaypoints);
+                    tempWaypoints.set(pointIndex, currentPosition);
+
+                    // Quick preview without full recalculation
+                    updateRoutePreview(tempWaypoints);
+                }
+            }
+        });
     }
 
     public void setDependencies(BikeTypeManager bikeTypeManager, ScoreCalculator scoreCalculator) {
@@ -92,26 +122,118 @@ public class RouteManager {
         GeoPoint snappedPoint = RoadSnapper.snapToNearestRoad(tappedPoint, roadNetwork);
         displayManager.showSnapMarker(snappedPoint);
 
-        if (drawnRoute.isEmpty()) {
+        // Add to waypoints list
+        routeWaypoints.add(snappedPoint);
+
+        if (routeWaypoints.size() == 1) {
             drawnRoute.add(snappedPoint);
             updateDisplay();
+            updateRoutePoints();
             fetchElevation();
             return;
         }
 
-        GeoPoint lastPoint = drawnRoute.get(drawnRoute.size() - 1);
-        List<GeoPoint> pathSegment = findPath(lastPoint, snappedPoint);
+        // Recalculate entire route through all waypoints
+        recalculateRouteFromWaypoints();
+    }
 
-        if (pathSegment != null && !pathSegment.isEmpty()) {
-            Log.d(TAG, "Added path segment: " + pathSegment.size() + " points");
-            drawnRoute.addAll(pathSegment);
-        } else {
-            Log.d(TAG, "Pathfinding failed, using straight line");
-            drawnRoute.addAll(interpolateStraightLine(lastPoint, snappedPoint));
+    /**
+     * Update route preview during dragging (fast, no elevation)
+     */
+    private void updateRoutePreview(List<GeoPoint> tempWaypoints) {
+        if (isRecalculating || tempWaypoints.isEmpty()) {
+            return;
         }
 
+        List<GeoPoint> previewRoute = new ArrayList<>();
+        previewRoute.add(tempWaypoints.get(0));
+
+        for (int i = 0; i < tempWaypoints.size() - 1; i++) {
+            GeoPoint start = tempWaypoints.get(i);
+            GeoPoint end = tempWaypoints.get(i + 1);
+
+            List<GeoPoint> segment = findPath(start, end);
+            if (segment != null && !segment.isEmpty()) {
+                previewRoute.addAll(segment);
+            } else {
+                previewRoute.addAll(interpolateStraightLine(start, end));
+            }
+        }
+
+        // Update display only, don't update elevation or stored route
+        displayManager.updateRouteDisplay(previewRoute);
+    }
+
+    /**
+     * Recalculate route connecting all waypoints
+     */
+    private void recalculateRouteFromWaypoints() {
+        if (routeWaypoints.isEmpty()) {
+            drawnRoute.clear();
+            updateDisplay();
+            updateRoutePoints();
+            return;
+        }
+
+        isRecalculating = true;
+
+        List<GeoPoint> newRoute = new ArrayList<>();
+        newRoute.add(routeWaypoints.get(0));
+
+        for (int i = 0; i < routeWaypoints.size() - 1; i++) {
+            GeoPoint start = routeWaypoints.get(i);
+            GeoPoint end = routeWaypoints.get(i + 1);
+
+            List<GeoPoint> segment = findPath(start, end);
+            if (segment != null && !segment.isEmpty()) {
+                Log.d(TAG, "Path segment " + i + ": " + segment.size() + " points");
+                newRoute.addAll(segment);
+            } else {
+                Log.d(TAG, "Using straight line for segment " + i);
+                newRoute.addAll(interpolateStraightLine(start, end));
+            }
+        }
+
+        drawnRoute = newRoute;
         updateDisplay();
+        updateRoutePoints();
+
+        isRecalculating = false;
+
         fetchElevation();
+
+        Log.d(TAG, "Route recalculated: " + drawnRoute.size() + " points through " +
+                routeWaypoints.size() + " waypoints");
+    }
+
+    /**
+     * Handle waypoint being moved by user
+     */
+    private void handleWaypointMoved(int waypointIndex, GeoPoint newPosition) {
+        if (waypointIndex < 0 || waypointIndex >= routeWaypoints.size()) {
+            Log.w(TAG, "Invalid waypoint index: " + waypointIndex);
+            return;
+        }
+
+        Log.d(TAG, "Moving waypoint " + waypointIndex + " to new position");
+
+        // Snap to nearest road
+        GeoPoint snappedPosition = RoadSnapper.snapToNearestRoad(newPosition, roadNetwork);
+
+        // Update waypoint
+        routeWaypoints.set(waypointIndex, snappedPosition);
+
+        // Recalculate route
+        recalculateRouteFromWaypoints();
+
+        Toast.makeText(context, "Waypoint " + (waypointIndex + 1) + " moved", Toast.LENGTH_SHORT).show();
+    }
+
+    /**
+     * Update route point markers
+     */
+    private void updateRoutePoints() {
+        pointManager.updateRoutePoints(routeWaypoints);
     }
 
     /**
@@ -153,37 +275,20 @@ public class RouteManager {
     }
 
     /**
-     * Remove last segment from route
+     * Remove last waypoint from route
      */
     public void undoLastSegment() {
-        if (drawnRoute.isEmpty()) {
+        if (routeWaypoints.isEmpty()) {
             return;
         }
 
-        int originalSize = drawnRoute.size();
+        // Remove last waypoint
+        routeWaypoints.remove(routeWaypoints.size() - 1);
 
-        if (originalSize == 1) {
-            drawnRoute.clear();
-        } else {
-            GeoPoint lastPoint = drawnRoute.get(originalSize - 1);
-            int removeCount = 0;
+        // Recalculate route
+        recalculateRouteFromWaypoints();
 
-            for (int i = originalSize - 2; i >= 0 && removeCount < UNDO_SEGMENT_MAX_POINTS; i--) {
-                double distance = drawnRoute.get(i).distanceToAsDouble(lastPoint);
-                removeCount++;
-                if (distance > UNDO_SEGMENT_MAX_DISTANCE) {
-                    break;
-                }
-            }
-
-            for (int i = 0; i < removeCount && !drawnRoute.isEmpty(); i++) {
-                drawnRoute.remove(drawnRoute.size() - 1);
-            }
-        }
-
-        updateDisplay();
-        updateElevationGraph();
-        Toast.makeText(context, "Segment removed", Toast.LENGTH_SHORT).show();
+        Toast.makeText(context, "Waypoint removed", Toast.LENGTH_SHORT).show();
     }
 
     /**
@@ -260,7 +365,9 @@ public class RouteManager {
      */
     public void clearRoute() {
         drawnRoute.clear();
+        routeWaypoints.clear();
         updateDisplay();
+        pointManager.clearRoutePoints();
         if (elevationGraphView != null) {
             elevationGraphView.clearData();
         }
@@ -271,6 +378,13 @@ public class RouteManager {
      */
     public List<GeoPoint> getDrawnRoute() {
         return new ArrayList<>(drawnRoute);
+    }
+
+    /**
+     * Get waypoints
+     */
+    public List<GeoPoint> getWaypoints() {
+        return new ArrayList<>(routeWaypoints);
     }
 
     /**
@@ -285,5 +399,6 @@ public class RouteManager {
      */
     public void cleanup() {
         elevationFetcher.shutdown();
+        pointManager.cleanup();
     }
 }

@@ -7,9 +7,11 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
@@ -67,6 +69,7 @@ import be.kuleuven.gt.grvlfinder.weather.model.DailyWeather;
 import be.kuleuven.gt.grvlfinder.streetview.MapillaryIntegrationManager;
 import be.kuleuven.gt.grvlfinder.weather.api.WeatherCallback;
 import be.kuleuven.gt.grvlfinder.weather.ui.dialog.WeatherWarningDialog;
+import be.kuleuven.gt.grvlfinder.streetview.overlay.SimpleCoverageOverlay;
 
 public class MainActivity extends BaseMapActivity {
 
@@ -112,6 +115,10 @@ public class MainActivity extends BaseMapActivity {
     private ProgressBar elevationGraphProgress;
 
     private boolean isStreetViewModeActive = false;
+    private boolean isStreetViewSequenceMode = false; // true = full sequence, false = single image
+    private Button streetViewSequenceButton;
+    private Button streetViewSingleButton;
+    private SimpleCoverageOverlay coverageOverlay;
 
 
     @Override
@@ -123,6 +130,7 @@ public class MainActivity extends BaseMapActivity {
         initializeMap(findViewById(R.id.map));
 
         initializeWeights();
+        initializeCoverageOverlay();
         scoreCalculator = new MudAwareScoreCalculator(weights, this);
         filterManager = new FilterManager();
         routeManager = new RouteManager(map);
@@ -138,6 +146,7 @@ public class MainActivity extends BaseMapActivity {
         setupEventHandlers();
         updateUIForBikeType();
         bindElevationGraphUI();
+        setupCoverageAutoRefresh();
 
         Button settingsButton = findViewById(R.id.settingsButton);
         settingsButton.setOnClickListener(v -> {
@@ -172,7 +181,19 @@ public class MainActivity extends BaseMapActivity {
         favoritesButton = findViewById(R.id.favoritesButton);
         saveSegmentButton = findViewById(R.id.saveSegmentButton);
         streetViewButton = findViewById(R.id.streetViewButton);
+        streetViewButton = findViewById(R.id.streetViewButton);
+        streetViewSequenceButton = findViewById(R.id.streetViewSequenceButton);
+        streetViewSingleButton = findViewById(R.id.streetViewSingleButton);
+
         Button mudAnalysisButton = findViewById(R.id.mudAnalysisButton);
+
+        if (streetViewSequenceButton != null) {
+            streetViewSequenceButton.setVisibility(View.GONE);
+        }
+
+        if (streetViewSingleButton != null) {
+            streetViewSingleButton.setVisibility(View.GONE);
+        }
 
         if (mudAnalysisButton != null) {
             mudAnalysisButton.setOnClickListener(v -> showMudAnalysisDialog());
@@ -217,6 +238,11 @@ public class MainActivity extends BaseMapActivity {
         updateBlueButtonVisibility();
     }
 
+    private void initializeCoverageOverlay() {
+        coverageOverlay = new SimpleCoverageOverlay();
+        map.getOverlays().add(0, coverageOverlay); // Add at bottom layer
+    }
+
     private void updateBlueButtonVisibility() {
         ToggleButton btnBlue = findViewById(R.id.btnBlue);
         if (btnBlue == null) return;
@@ -253,6 +279,18 @@ public class MainActivity extends BaseMapActivity {
         tutorialButton.setOnClickListener(v -> openTutorial());
         weatherButton.setOnClickListener(v -> showWeatherDialog());
 
+        if (streetViewButton != null) {
+            streetViewButton.setOnClickListener(v -> toggleStreetViewMode());
+        }
+
+        if (streetViewSequenceButton != null) {
+            streetViewSequenceButton.setOnClickListener(v -> selectSequenceMode());
+        }
+
+        if (streetViewSingleButton != null) {
+            streetViewSingleButton.setOnClickListener(v -> selectSingleImageMode());
+        }
+
         if (favoritesButton != null) {
             favoritesButton.setOnClickListener(v -> showFavoritesMenu());
         }
@@ -287,6 +325,9 @@ public class MainActivity extends BaseMapActivity {
         map.getOverlays().add(new MapEventsOverlay(mapReceiver));
     }
 
+
+
+
     /**
      * Show street view at current map center or user location
      */
@@ -300,6 +341,14 @@ public class MainActivity extends BaseMapActivity {
         }
     }
 
+    private void toggleStreetViewMode() {
+        if (isStreetViewModeActive) {
+            exitStreetViewMode();
+        } else {
+            enterStreetViewMode();
+        }
+    }
+
     private void enterStreetViewMode() {
         if (lastResultsCache == null || lastResultsCache.isEmpty()) {
             Toast.makeText(this, "Please use 'Find Gravel' first to load roads", Toast.LENGTH_LONG).show();
@@ -307,62 +356,139 @@ public class MainActivity extends BaseMapActivity {
         }
 
         isStreetViewModeActive = true;
-        streetViewButton.setText("❌"); // Change to X for exit
-        streetViewButton.setBackgroundTintList(
-                android.content.res.ColorStateList.valueOf(android.graphics.Color.parseColor("#FF5722"))
-        );
 
-        Toast.makeText(this, "Street View Mode: Tap any road to view imagery", Toast.LENGTH_LONG).show();
+        if (streetViewButton != null) {
+            streetViewButton.setBackgroundTintList(
+                    android.content.res.ColorStateList.valueOf(android.graphics.Color.parseColor("#FF9800"))
+            );
+        }
 
-        // Make roads clickable for street view
+        if (streetViewSequenceButton != null) {
+            streetViewSequenceButton.setVisibility(View.VISIBLE);
+        }
+        if (streetViewSingleButton != null) {
+            streetViewSingleButton.setVisibility(View.VISIBLE);
+        }
+
+        // Show coverage overlay with green dots
+        if (coverageOverlay != null) {
+            coverageOverlay.setVisible(true);
+
+            Toast.makeText(this, "Loading street view coverage...", Toast.LENGTH_SHORT).show();
+
+            coverageOverlay.updateCoverage(map, new SimpleCoverageOverlay.CoverageUpdateCallback() {
+                @Override
+                public void onSuccess(int imageCount) {
+                    runOnUiThread(() -> {
+                        if (imageCount > 0) {
+                            Toast.makeText(MainActivity.this,
+                                    "✓ " + imageCount + " street view images available (green dots)",
+                                    Toast.LENGTH_LONG).show();
+                        } else {
+                            Toast.makeText(MainActivity.this,
+                                    "No street view coverage in this area - try zooming in on roads",
+                                    Toast.LENGTH_LONG).show();
+                        }
+                    });
+                }
+
+                @Override
+                public void onError(String error) {
+                    runOnUiThread(() -> {
+                        Toast.makeText(MainActivity.this,
+                                "Could not load street view coverage",
+                                Toast.LENGTH_SHORT).show();
+                    });
+                }
+            });
+        }
+
+        Toast.makeText(this, "🎬 Street View Mode Active - Green dots show available imagery", Toast.LENGTH_LONG).show();
+    }
+
+    private void selectSequenceMode() {
+        isStreetViewSequenceMode = true;
+
+        if (streetViewSequenceButton != null) {
+            streetViewSequenceButton.setBackgroundTintList(
+                    android.content.res.ColorStateList.valueOf(android.graphics.Color.parseColor("#4CAF50"))
+            );
+        }
+        if (streetViewSingleButton != null) {
+            streetViewSingleButton.setBackgroundTintList(
+                    android.content.res.ColorStateList.valueOf(android.graphics.Color.parseColor("#d0b58a"))
+            );
+        }
+
+        Toast.makeText(this, "🎬 Sequence Mode: Tap any road to play full sequence", Toast.LENGTH_LONG).show();
+        updateRoadsForStreetViewMode();
+    }
+
+    private void selectSingleImageMode() {
+        isStreetViewSequenceMode = false;
+
+        if (streetViewSequenceButton != null) {
+            streetViewSequenceButton.setBackgroundTintList(
+                    android.content.res.ColorStateList.valueOf(android.graphics.Color.parseColor("#d0b58a"))
+            );
+        }
+        if (streetViewSingleButton != null) {
+            streetViewSingleButton.setBackgroundTintList(
+                    android.content.res.ColorStateList.valueOf(android.graphics.Color.parseColor("#4CAF50"))
+            );
+        }
+
+        Toast.makeText(this, "📷 Single Image Mode: Tap anywhere to view nearest image", Toast.LENGTH_LONG).show();
         updateRoadsForStreetViewMode();
     }
 
     private void updateRoadsForStreetViewMode() {
         List<PolylineResult> filtered = filterManager.applyFilter(lastResultsCache);
 
-        // Remove old polylines
         for (Polyline p : currentPolylines) {
             map.getOverlays().remove(p);
         }
         currentPolylines.clear();
 
-        // Add polylines with LOW OPACITY and street view click handlers
         for (PolylineResult pr : filtered) {
             Polyline pl = new Polyline();
             pl.setPoints(pr.getPoints());
 
-            // Determine base color from road quality
             FilterManager.RoadCategory category = FilterManager.categorizeRoad(pr.getScore(), pr, bikeTypeManager);
             int baseColor;
 
             switch (category) {
                 case GREEN:
-                    baseColor = 0x40228B22;  // 25% opacity forest green
+                    baseColor = 0xDD228B22;  // FULL opacity - no dimming!
                     break;
                 case YELLOW:
-                    baseColor = 0x40FFA500;  // 25% opacity orange
+                    baseColor = 0xDDFFA500;  // FULL opacity
                     break;
                 case RED:
-                    baseColor = 0x40DC143C;  // 25% opacity crimson
+                    baseColor = 0xCCDC143C;  // FULL opacity
                     break;
                 case BLUE:
-                    baseColor = 0x404169E1;  // 25% opacity royal blue
+                    baseColor = 0xDD4169E1;  // FULL opacity
                     break;
                 default:
-                    baseColor = 0x40999999;  // 25% opacity gray
+                    baseColor = 0xDD999999;  // FULL opacity
                     break;
             }
 
             pl.setColor(baseColor);
             pl.setWidth(10.0f);
 
-            // Make clickable for street view
             pl.setOnClickListener((polyline, mapView, eventPos) -> {
-                // Find closest point on road to click
-                GeoPoint clickPoint = findClosestPointOnRoad(pr.getPoints(), eventPos);
-                if (clickPoint != null) {
-                    checkAndShowStreetView(clickPoint, pr);
+                if (isStreetViewSequenceMode) {
+                    // Use the ORIGINAL working method - just call streetViewManager directly!
+                    if (streetViewManager != null && pr.getPoints() != null) {
+                        streetViewManager.showStreetViewForRoad(pr.getPoints());
+                    }
+                } else {
+                    GeoPoint clickPoint = findClosestPointOnRoad(pr.getPoints(), eventPos);
+                    if (clickPoint != null) {
+                        showSingleStreetViewImage(clickPoint);
+                    }
                 }
                 return true;
             });
@@ -372,6 +498,201 @@ public class MainActivity extends BaseMapActivity {
         }
 
         map.invalidate();
+    }
+
+    private void showSingleStreetViewImage(GeoPoint location) {
+        Dialog loadingDialog = createStreetViewLoadingDialog("Finding Nearest Image");
+        loadingDialog.show();
+
+        be.kuleuven.gt.grvlfinder.streetview.repository.MapillaryRepository repository =
+                new be.kuleuven.gt.grvlfinder.streetview.repository.MapillaryRepository();
+
+        repository.findNearestImage(location,
+                new be.kuleuven.gt.grvlfinder.streetview.repository.MapillaryRepository.ImageCallback() {
+                    @Override
+                    public void onImageFound(be.kuleuven.gt.grvlfinder.streetview.model.MapillaryImage image) {
+                        new Handler(Looper.getMainLooper()).post(() -> {
+                            loadingDialog.dismiss();
+                            showSingleImageViewer(image);
+                        });
+                    }
+
+                    @Override
+                    public void onNoImageFound() {
+                        new Handler(Looper.getMainLooper()).post(() -> {
+                            loadingDialog.dismiss();
+                            showNoStreetViewDialog(location);
+                        });
+                    }
+
+                    @Override
+                    public void onError(String error) {
+                        new Handler(Looper.getMainLooper()).post(() -> {
+                            loadingDialog.dismiss();
+                            Toast.makeText(MainActivity.this, "Error: " + error, Toast.LENGTH_SHORT).show();
+                        });
+                    }
+                });
+    }
+
+    private void showSingleImageViewer(be.kuleuven.gt.grvlfinder.streetview.model.MapillaryImage image) {
+        List<be.kuleuven.gt.grvlfinder.streetview.model.MapillaryImage> singleImageList = new ArrayList<>();
+        singleImageList.add(image);
+        be.kuleuven.gt.grvlfinder.streetview.model.MapillarySequence sequence =
+                new be.kuleuven.gt.grvlfinder.streetview.model.MapillarySequence(singleImageList);
+
+        be.kuleuven.gt.grvlfinder.streetview.ui.StreetViewViewer viewer =
+                new be.kuleuven.gt.grvlfinder.streetview.ui.StreetViewViewer(this, sequence);
+        viewer.show();
+    }
+
+    private Dialog createStreetViewLoadingDialog(String message) {
+        Dialog dialog = new Dialog(this);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+
+        LinearLayout container = new LinearLayout(this);
+        container.setOrientation(LinearLayout.VERTICAL);
+        container.setBackgroundColor(android.graphics.Color.parseColor("#f2ead7"));
+        container.setPadding(dpToPx(32), dpToPx(32), dpToPx(32), dpToPx(32));
+        container.setGravity(android.view.Gravity.CENTER);
+
+        TextView icon = new TextView(this);
+        icon.setText("📸");
+        icon.setTextSize(56f);
+        icon.setGravity(android.view.Gravity.CENTER);
+        container.addView(icon);
+
+        TextView title = new TextView(this);
+        title.setText(message);
+        title.setTextSize(20f);
+        title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        title.setTextColor(android.graphics.Color.parseColor("#475e41"));
+        title.setGravity(android.view.Gravity.CENTER);
+        title.setPadding(0, dpToPx(16), 0, 0);
+        container.addView(title);
+
+        ProgressBar progress = new ProgressBar(this);
+        LinearLayout.LayoutParams progressParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        progressParams.setMargins(0, dpToPx(24), 0, 0);
+        container.addView(progress, progressParams);
+
+        dialog.setContentView(container);
+        dialog.setCancelable(true);
+
+        Window window = dialog.getWindow();
+        if (window != null) {
+            window.setLayout(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            window.setBackgroundDrawableResource(android.R.color.transparent);
+        }
+
+        return dialog;
+    }
+
+    private void exitStreetViewMode() {
+        isStreetViewModeActive = false;
+        isStreetViewSequenceMode = false;
+
+        if (streetViewButton != null) {
+            streetViewButton.setBackgroundTintList(
+                    android.content.res.ColorStateList.valueOf(android.graphics.Color.parseColor("#d0b58a"))
+            );
+        }
+
+        if (streetViewSequenceButton != null) {
+            streetViewSequenceButton.setVisibility(View.GONE);
+            streetViewSequenceButton.setBackgroundTintList(
+                    android.content.res.ColorStateList.valueOf(android.graphics.Color.parseColor("#d0b58a"))
+            );
+        }
+        if (streetViewSingleButton != null) {
+            streetViewSingleButton.setVisibility(View.GONE);
+            streetViewSingleButton.setBackgroundTintList(
+                    android.content.res.ColorStateList.valueOf(android.graphics.Color.parseColor("#d0b58a"))
+            );
+        }
+
+        // Hide coverage overlay and clear data
+        if (coverageOverlay != null) {
+            coverageOverlay.setVisible(false);
+            coverageOverlay.clearCoverage();
+            map.invalidate();
+        }
+
+        Toast.makeText(this, "Street View mode disabled", Toast.LENGTH_SHORT).show();
+        updateMapFilter();
+    }
+
+    private void setupCoverageRefresh() {
+        map.addMapListener(new org.osmdroid.events.MapListener() {
+            private long lastUpdateTime = 0;
+            private static final long UPDATE_DELAY_MS = 1000;
+
+            @Override
+            public boolean onScroll(org.osmdroid.events.ScrollEvent event) {
+                if (isStreetViewModeActive && coverageOverlay != null && coverageOverlay.isVisible()) {
+                    long now = System.currentTimeMillis();
+                    if (now - lastUpdateTime > UPDATE_DELAY_MS) {
+                        lastUpdateTime = now;
+                        coverageOverlay.updateCoverage(map, null);
+                    }
+                }
+                return false;
+            }
+
+            @Override
+            public boolean onZoom(org.osmdroid.events.ZoomEvent event) {
+                if (isStreetViewModeActive && coverageOverlay != null && coverageOverlay.isVisible()) {
+                    coverageOverlay.updateCoverage(map, null);
+                }
+                return false;
+            }
+        });
+    }
+
+    private void setupCoverageAutoRefresh() {
+        map.addMapListener(new org.osmdroid.events.MapListener() {
+            private long lastUpdateTime = 0;
+            private static final long UPDATE_DELAY_MS = 1500; // Wait 1.5s after user stops moving
+
+            @Override
+            public boolean onScroll(org.osmdroid.events.ScrollEvent event) {
+                if (isStreetViewModeActive && coverageOverlay != null && coverageOverlay.isVisible()) {
+                    scheduleUpdateCoverage();
+                }
+                return false;
+            }
+
+            @Override
+            public boolean onZoom(org.osmdroid.events.ZoomEvent event) {
+                if (isStreetViewModeActive && coverageOverlay != null && coverageOverlay.isVisible()) {
+                    scheduleUpdateCoverage();
+                }
+                return false;
+            }
+
+            private void scheduleUpdateCoverage() {
+                long now = System.currentTimeMillis();
+                if (now - lastUpdateTime > UPDATE_DELAY_MS) {
+                    lastUpdateTime = now;
+                    new Handler().postDelayed(() -> {
+                        if (isStreetViewModeActive && coverageOverlay != null) {
+                            coverageOverlay.updateCoverage(map, new SimpleCoverageOverlay.CoverageUpdateCallback() {
+                                @Override
+                                public void onSuccess(int imageCount) {
+                                    // Silent update - no toast
+                                }
+
+                                @Override
+                                public void onError(String error) {
+                                    // Silent failure
+                                }
+                            });
+                        }
+                    }, 500);
+                }
+            }
+        });
     }
 
     private GeoPoint findClosestPointOnRoad(List<GeoPoint> roadPoints, GeoPoint clickLocation) {
@@ -391,67 +712,9 @@ public class MainActivity extends BaseMapActivity {
         return closest;
     }
 
-    private void checkAndShowStreetView(GeoPoint location, PolylineResult road) {
-        // Show loading dialog
-        android.app.Dialog loadingDialog = new android.app.Dialog(this);
-        loadingDialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
-
-        LinearLayout container = new LinearLayout(this);
-        container.setOrientation(LinearLayout.VERTICAL);
-        container.setBackgroundColor(android.graphics.Color.parseColor("#f2ead7"));
-        container.setPadding(dpToPx(32), dpToPx(32), dpToPx(32), dpToPx(32));
-        container.setGravity(android.view.Gravity.CENTER);
-
-        TextView icon = new TextView(this);
-        icon.setText("📸");
-        icon.setTextSize(56f);
-        icon.setGravity(android.view.Gravity.CENTER);
-        container.addView(icon);
-
-        TextView title = new TextView(this);
-        title.setText("Loading Street View");
-        title.setTextSize(20f);
-        title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        title.setTextColor(android.graphics.Color.parseColor("#475e41"));
-        title.setGravity(android.view.Gravity.CENTER);
-        title.setPadding(0, dpToPx(16), 0, 0);
-        container.addView(title);
-
-        ProgressBar progress = new ProgressBar(this);
-        LinearLayout.LayoutParams progressParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        progressParams.setMargins(0, dpToPx(24), 0, 0);
-        container.addView(progress, progressParams);
-
-        loadingDialog.setContentView(container);
-        loadingDialog.setCancelable(true);
-
-        android.view.Window window = loadingDialog.getWindow();
-        if (window != null) {
-            window.setLayout(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            window.setBackgroundDrawableResource(android.R.color.transparent);
-        }
-
-        loadingDialog.show();
-
-        // Actually call the street view manager to show street view for the road
-        if (streetViewManager != null && road != null && road.getPoints() != null) {
-            // Dismiss loading dialog after a short delay to let the street view manager take over
-            new Handler().postDelayed(() -> {
-                loadingDialog.dismiss();
-                // Show street view for the entire road
-                streetViewManager.showStreetViewForRoad(road.getPoints());
-            }, 500);
-        } else {
-            // No street view available
-            loadingDialog.dismiss();
-            showNoStreetViewDialog(location);
-        }
-    }
-
     private void showNoStreetViewDialog(GeoPoint location) {
-        android.app.Dialog dialog = new android.app.Dialog(this);
-        dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+        Dialog dialog = new Dialog(this);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
 
         LinearLayout container = new LinearLayout(this);
         container.setOrientation(LinearLayout.VERTICAL);
@@ -484,34 +747,17 @@ public class MainActivity extends BaseMapActivity {
         Button closeButton = createModernButton(this, "Close", false);
         closeButton.setOnClickListener(v -> dialog.dismiss());
 
-        LinearLayout.LayoutParams btnParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        btnParams.setMargins(0, 0, 0, dpToPx(12));
-
         container.addView(closeButton);
 
         dialog.setContentView(container);
 
-        android.view.Window dialogWindow = dialog.getWindow();
+        Window dialogWindow = dialog.getWindow();
         if (dialogWindow != null) {
             dialogWindow.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             dialogWindow.setBackgroundDrawableResource(android.R.color.transparent);
         }
 
         dialog.show();
-    }
-
-    private void exitStreetViewMode() {
-        isStreetViewModeActive = false;
-        streetViewButton.setText("📸");
-        streetViewButton.setBackgroundTintList(
-                android.content.res.ColorStateList.valueOf(android.graphics.Color.parseColor("#d0b58a"))
-        );
-
-        Toast.makeText(this, "Street View mode disabled", Toast.LENGTH_SHORT).show();
-
-        // Restore normal road display
-        updateMapFilter();
     }
 
     /**
@@ -522,7 +768,9 @@ public class MainActivity extends BaseMapActivity {
         if (road != null && road.getPoints() != null && !road.getPoints().isEmpty()) {
             // Use midpoint of road
             GeoPoint midpoint = road.getPoints().get(road.getPoints().size() / 2);
-            checkAndShowStreetView(midpoint, road);
+            if (streetViewManager != null && road.getPoints() != null) {
+                streetViewManager.showStreetViewForRoad(road.getPoints());
+            }
         } else {
             Toast.makeText(this, "No road data available", Toast.LENGTH_SHORT).show();
         }
@@ -973,6 +1221,10 @@ public class MainActivity extends BaseMapActivity {
         }
         if (isStreetViewModeActive) {
             exitStreetViewMode();
+        }
+        // ADD THIS:
+        if (coverageOverlay != null) {
+            coverageOverlay.clearCoverage();
         }
     }
 
@@ -2087,21 +2339,6 @@ public class MainActivity extends BaseMapActivity {
                 });
     }
 
-
-
-    /**
-     * Display street view coverage overlays on map
-     */
-
-
-    /**
-     * Show street view when user taps on a road with coverage
-     */
-
-
-    /**
-     * Find closest point on a road to tap location
-     */
     private GeoPoint findClosestPoint(List<GeoPoint> roadPoints, GeoPoint tapLocation) {
         if (roadPoints == null || roadPoints.isEmpty()) return null;
 
@@ -2118,9 +2355,4 @@ public class MainActivity extends BaseMapActivity {
 
         return closest;
     }
-
-    /**
-     * Exit street view coverage mode
-     */
-
 }
