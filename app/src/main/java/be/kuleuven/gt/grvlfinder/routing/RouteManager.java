@@ -5,6 +5,8 @@ import android.content.Context;
 import android.util.Log;
 import android.widget.Toast;
 
+import androidx.annotation.Nullable;
+
 import org.osmdroid.util.GeoPoint;
 import org.osmdroid.views.MapView;
 
@@ -16,6 +18,7 @@ import be.kuleuven.gt.grvlfinder.gpx_analysis.PolylineResult;
 import be.kuleuven.gt.grvlfinder.gpx_analysis.PremiumElevationGraphView;
 import be.kuleuven.gt.grvlfinder.gpx_analysis.ScoreCalculator;
 import be.kuleuven.gt.grvlfinder.routing.display.RouteDisplayManager;
+import be.kuleuven.gt.grvlfinder.routing.display.RoutePointManager;
 import be.kuleuven.gt.grvlfinder.routing.elevation.ElevationFetcher;
 import be.kuleuven.gt.grvlfinder.routing.graph.RoadGraphNode;
 import be.kuleuven.gt.grvlfinder.routing.graph.RoadNetworkGraph;
@@ -23,7 +26,8 @@ import be.kuleuven.gt.grvlfinder.routing.pathfinding.AStarPathfinder;
 import be.kuleuven.gt.grvlfinder.routing.utils.RoadSnapper;
 
 /**
- * Main route management and interactive drawing
+ * HYBRID: Main route management compatible with both osmdroid and Mapsforge
+ * Gracefully handles offline Mapsforge mode with limited functionality
  */
 public class RouteManager {
     private static final String TAG = "RouteManager";
@@ -31,11 +35,16 @@ public class RouteManager {
     private static final double UNDO_SEGMENT_MAX_DISTANCE = 300.0;
 
     private final Context context;
+    @Nullable
     private final MapView mapView;
+    @Nullable
     private final RouteDisplayManager displayManager;
+    @Nullable
+    private final RoutePointManager pointManager;
     private final ElevationFetcher elevationFetcher;
 
     private List<GeoPoint> drawnRoute;
+    private List<GeoPoint> routeWaypoints; // User-placed waypoints
     private List<PolylineResult> roadNetwork;
     private RoadNetworkGraph graph;
     private PremiumElevationGraphView elevationGraphView;
@@ -44,25 +53,93 @@ public class RouteManager {
     private BikeTypeManager bikeTypeManager;
     private ScoreCalculator scoreCalculator;
 
+    private boolean isRecalculating = false;
+    private final boolean isMapsforgeMode;
+
     public interface RouteElevationUpdateListener {
         void onRouteElevationUpdated(List<GeoPoint> route);
     }
 
-    public RouteManager(MapView mapView) {
+    /**
+     * FIXED: Constructor with null-safety for Mapsforge compatibility
+     * @param mapView Can be null when using Mapsforge offline maps
+     */
+    public RouteManager(@Nullable MapView mapView) {
+        this(mapView, null);
+    }
+
+    /**
+     * Constructor with explicit context for Mapsforge mode
+     * @param mapView Can be null when using Mapsforge offline maps
+     * @param fallbackContext Context to use when mapView is null
+     */
+    public RouteManager(@Nullable MapView mapView, @Nullable Context fallbackContext) {
         this.mapView = mapView;
-        this.context = mapView.getContext();
-        this.displayManager = new RouteDisplayManager(mapView);
-        this.elevationFetcher = new ElevationFetcher(context);
+
+        // CRITICAL: Handle null mapView (Mapsforge mode)
+        if (mapView != null) {
+            this.context = mapView.getContext();
+            this.displayManager = new RouteDisplayManager(mapView);
+            this.pointManager = new RoutePointManager(mapView);
+            this.isMapsforgeMode = false;
+            Log.d(TAG, "✅ RouteManager initialized in osmdroid mode");
+        } else {
+            // Mapsforge mode - limited functionality
+            this.context = fallbackContext;
+            this.displayManager = null;
+            this.pointManager = null;
+            this.isMapsforgeMode = true;
+            Log.w(TAG, "⚠️ RouteManager initialized in Mapsforge mode (display features disabled)");
+        }
+
+        // ElevationFetcher needs a context - use fallback if available
+        Context elevationContext = context != null ? context : fallbackContext;
+        this.elevationFetcher = new ElevationFetcher(elevationContext);
+
         this.drawnRoute = new ArrayList<>();
+        this.routeWaypoints = new ArrayList<>();
+
+        if (pointManager != null) {
+            setupPointManager();
+        }
+    }
+
+    private void setupPointManager() {
+        if (pointManager == null) return;
+
+        pointManager.setUpdateListener(new RoutePointManager.RoutePointUpdateListener() {
+            @Override
+            public void onRoutePointMoved(int pointIndex, GeoPoint oldPosition, GeoPoint newPosition) {
+                handleWaypointMoved(pointIndex, newPosition);
+            }
+
+            @Override
+            public void onRoutePointDragInProgress(int pointIndex, GeoPoint currentPosition) {
+                // Live preview while dragging - update waypoint position temporarily
+                if (pointIndex >= 0 && pointIndex < routeWaypoints.size()) {
+                    List<GeoPoint> tempWaypoints = new ArrayList<>(routeWaypoints);
+                    tempWaypoints.set(pointIndex, currentPosition);
+
+                    // Quick preview without full recalculation
+                    updateRoutePreview(tempWaypoints);
+                }
+            }
+        });
     }
 
     public void setDependencies(BikeTypeManager bikeTypeManager, ScoreCalculator scoreCalculator) {
         this.bikeTypeManager = bikeTypeManager;
         this.scoreCalculator = scoreCalculator;
+        if (elevationGraphView != null) {
+            elevationGraphView.setBikeTypeManager(bikeTypeManager);
+        }
     }
 
     public void setElevationGraphView(PremiumElevationGraphView elevationGraphView) {
         this.elevationGraphView = elevationGraphView;
+        if (bikeTypeManager != null) {
+            elevationGraphView.setBikeTypeManager(bikeTypeManager);
+        }
         Log.d(TAG, "Elevation graph view connected");
     }
 
@@ -87,31 +164,143 @@ public class RouteManager {
 
     /**
      * Add point to route with snapping and pathfinding
+     * Works in both modes but visual feedback only in osmdroid mode
      */
     public void addPointToRoute(GeoPoint tappedPoint) {
-        GeoPoint snappedPoint = RoadSnapper.snapToNearestRoad(tappedPoint, roadNetwork);
-        displayManager.showSnapMarker(snappedPoint);
+        setRouteProcessing(true);
+        if (isMapsforgeMode) {
+            Log.w(TAG, "⚠️ Visual route drawing not supported in Mapsforge mode");
+            // Still process route internally for data/export purposes
+            routeWaypoints.add(tappedPoint);
+            recalculateRouteFromWaypoints();
+            return;
+        }
 
-        if (drawnRoute.isEmpty()) {
+        GeoPoint snappedPoint = RoadSnapper.snapToNearestRoad(tappedPoint, roadNetwork);
+
+        if (displayManager != null) {
+            displayManager.showSnapMarker(snappedPoint);
+        }
+
+        // Add to waypoints list
+        routeWaypoints.add(snappedPoint);
+
+        if (routeWaypoints.size() == 1) {
             drawnRoute.add(snappedPoint);
             updateDisplay();
+            updateRoutePoints();
             fetchElevation();
             return;
         }
 
-        GeoPoint lastPoint = drawnRoute.get(drawnRoute.size() - 1);
-        List<GeoPoint> pathSegment = findPath(lastPoint, snappedPoint);
+        // Recalculate entire route through all waypoints
+        recalculateRouteFromWaypoints();
+    }
 
-        if (pathSegment != null && !pathSegment.isEmpty()) {
-            Log.d(TAG, "Added path segment: " + pathSegment.size() + " points");
-            drawnRoute.addAll(pathSegment);
-        } else {
-            Log.d(TAG, "Pathfinding failed, using straight line");
-            drawnRoute.addAll(interpolateStraightLine(lastPoint, snappedPoint));
+    /**
+     * Update route preview during dragging (fast, no elevation)
+     */
+    private void updateRoutePreview(List<GeoPoint> tempWaypoints) {
+        if (isRecalculating || tempWaypoints.isEmpty() || isMapsforgeMode) {
+            return;
         }
 
+        List<GeoPoint> previewRoute = new ArrayList<>();
+        previewRoute.add(tempWaypoints.get(0));
+
+        for (int i = 0; i < tempWaypoints.size() - 1; i++) {
+            GeoPoint start = tempWaypoints.get(i);
+            GeoPoint end = tempWaypoints.get(i + 1);
+
+            List<GeoPoint> segment = findPath(start, end);
+            if (segment != null && !segment.isEmpty()) {
+                previewRoute.addAll(segment);
+            } else {
+                previewRoute.addAll(interpolateStraightLine(start, end));
+            }
+        }
+
+        // Use optimized preview rendering with aggressive simplification
+        if (displayManager != null) {
+            displayManager.updateRoutePreview(previewRoute); // NEW METHOD
+        }
+    }
+
+    /**
+     * Recalculate route connecting all waypoints
+     */
+    private void recalculateRouteFromWaypoints() {
+        if (routeWaypoints.isEmpty()) {
+            drawnRoute.clear();
+            updateDisplay();
+            updateRoutePoints();
+            return;
+        }
+
+        isRecalculating = true;
+
+        List<GeoPoint> newRoute = new ArrayList<>();
+        newRoute.add(routeWaypoints.get(0));
+
+        for (int i = 0; i < routeWaypoints.size() - 1; i++) {
+            GeoPoint start = routeWaypoints.get(i);
+            GeoPoint end = routeWaypoints.get(i + 1);
+
+            List<GeoPoint> segment = findPath(start, end);
+            if (segment != null && !segment.isEmpty()) {
+                Log.d(TAG, "Path segment " + i + ": " + segment.size() + " points");
+                newRoute.addAll(segment);
+            } else {
+                Log.d(TAG, "Using straight line for segment " + i);
+                newRoute.addAll(interpolateStraightLine(start, end));
+            }
+        }
+
+        drawnRoute = newRoute;
         updateDisplay();
+        updateRoutePoints();
+
+        isRecalculating = false;
+
         fetchElevation();
+
+        Log.d(TAG, "Route recalculated: " + drawnRoute.size() + " points through " +
+                routeWaypoints.size() + " waypoints");
+    }
+
+    /**
+     * Handle waypoint being moved by user
+     */
+    private void handleWaypointMoved(int waypointIndex, GeoPoint newPosition) {
+        if (waypointIndex < 0 || waypointIndex >= routeWaypoints.size()) {
+            Log.w(TAG, "Invalid waypoint index: " + waypointIndex);
+            return;
+        }
+
+        Log.d(TAG, "Moving waypoint " + waypointIndex + " to new position");
+
+        // Snap to nearest road
+        GeoPoint snappedPosition = RoadSnapper.snapToNearestRoad(newPosition, roadNetwork);
+
+        // Update waypoint
+        routeWaypoints.set(waypointIndex, snappedPosition);
+
+        // Recalculate route
+        recalculateRouteFromWaypoints();
+
+        if (context != null) {
+            Toast.makeText(context, "Waypoint " + (waypointIndex + 1) + " moved",
+                    Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    /**
+     * Update route point markers (only in osmdroid mode)
+     */
+    private void updateRoutePoints() {
+        if (pointManager != null) {
+            pointManager.updateRoutePoints(routeWaypoints);
+        }
     }
 
     /**
@@ -153,37 +342,22 @@ public class RouteManager {
     }
 
     /**
-     * Remove last segment from route
+     * Remove last waypoint from route
      */
     public void undoLastSegment() {
-        if (drawnRoute.isEmpty()) {
+        if (routeWaypoints.isEmpty()) {
             return;
         }
 
-        int originalSize = drawnRoute.size();
+        // Remove last waypoint
+        routeWaypoints.remove(routeWaypoints.size() - 1);
 
-        if (originalSize == 1) {
-            drawnRoute.clear();
-        } else {
-            GeoPoint lastPoint = drawnRoute.get(originalSize - 1);
-            int removeCount = 0;
+        // Recalculate route
+        recalculateRouteFromWaypoints();
 
-            for (int i = originalSize - 2; i >= 0 && removeCount < UNDO_SEGMENT_MAX_POINTS; i--) {
-                double distance = drawnRoute.get(i).distanceToAsDouble(lastPoint);
-                removeCount++;
-                if (distance > UNDO_SEGMENT_MAX_DISTANCE) {
-                    break;
-                }
-            }
-
-            for (int i = 0; i < removeCount && !drawnRoute.isEmpty(); i++) {
-                drawnRoute.remove(drawnRoute.size() - 1);
-            }
+        if (context != null) {
+            Toast.makeText(context, "Waypoint removed", Toast.LENGTH_SHORT).show();
         }
-
-        updateDisplay();
-        updateElevationGraph();
-        Toast.makeText(context, "Segment removed", Toast.LENGTH_SHORT).show();
     }
 
     /**
@@ -197,18 +371,12 @@ public class RouteManager {
         elevationFetcher.fetchElevationAsync(drawnRoute, new ElevationFetcher.ElevationCallback() {
             @Override
             public void onElevationFetched(List<GeoPoint> routeWithElevation) {
-                ((Activity) context).runOnUiThread(() -> {
-                    drawnRoute.clear();
-                    drawnRoute.addAll(routeWithElevation);
-
-                    Log.d(TAG, "✓ Elevation data updated");
-                    updateElevationGraph();
-
-                    if (elevationUpdateListener != null) {
-                        elevationUpdateListener.onRouteElevationUpdated(
-                                new ArrayList<>(drawnRoute));
-                    }
-                });
+                // Handle context being null in Mapsforge mode
+                if (context instanceof Activity) {
+                    ((Activity) context).runOnUiThread(() -> handleElevationUpdate(routeWithElevation));
+                } else {
+                    handleElevationUpdate(routeWithElevation);
+                }
             }
 
             @Override
@@ -218,12 +386,32 @@ public class RouteManager {
 
             @Override
             public void onError(String error) {
-                ((Activity) context).runOnUiThread(() -> {
-                    Toast.makeText(context, "Elevation fetch failed", Toast.LENGTH_SHORT).show();
-                    updateElevationGraph();
-                });
+                if (context instanceof Activity) {
+                    ((Activity) context).runOnUiThread(() -> {
+                        if (context != null) {
+                            Toast.makeText(context, "Elevation fetch failed",
+                                    Toast.LENGTH_SHORT).show();
+                        }
+                        updateElevationGraph();
+                    });
+                }
             }
         });
+    }
+
+    /**
+     * Handle elevation data update
+     */
+    private void handleElevationUpdate(List<GeoPoint> routeWithElevation) {
+        drawnRoute.clear();
+        drawnRoute.addAll(routeWithElevation);
+
+        Log.d(TAG, "✅ Elevation data updated");
+        updateElevationGraph();
+
+        if (elevationUpdateListener != null) {
+            elevationUpdateListener.onRouteElevationUpdated(new ArrayList<>(drawnRoute));
+        }
     }
 
     /**
@@ -231,11 +419,13 @@ public class RouteManager {
      */
     private void updateElevationGraph() {
         if (elevationGraphView == null) {
+            setRouteProcessing(false);
             return;
         }
 
         if (drawnRoute.isEmpty()) {
             elevationGraphView.clearData();
+            setRouteProcessing(false);
             return;
         }
 
@@ -246,13 +436,30 @@ public class RouteManager {
         } else {
             elevationGraphView.updateRoute(new ArrayList<>(drawnRoute));
         }
+        setRouteProcessing(false);
+    }
+
+    private void setRouteProcessing(boolean processing) {
+        if (!(context instanceof android.app.Activity)) return;
+        android.app.Activity act = (android.app.Activity) context;
+        act.runOnUiThread(() -> {
+            android.view.View overlay = act.findViewById(be.kuleuven.gt.grvlfinder.R.id.routeBlockingOverlay);
+            if (overlay != null) {
+                overlay.setVisibility(processing ? android.view.View.VISIBLE : android.view.View.GONE);
+            }
+        });
     }
 
     /**
-     * Update route display
+     * Update route display (only in osmdroid mode)
      */
     private void updateDisplay() {
-        displayManager.updateRouteDisplay(drawnRoute);
+        if (displayManager != null) {
+            displayManager.updateRouteDisplay(drawnRoute);
+
+            // Log performance stats
+            Log.d(TAG, "Route display: " + displayManager.getPerformanceStats());
+        }
     }
 
     /**
@@ -260,7 +467,13 @@ public class RouteManager {
      */
     public void clearRoute() {
         drawnRoute.clear();
+        routeWaypoints.clear();
         updateDisplay();
+
+        if (pointManager != null) {
+            pointManager.clearRoutePoints();
+        }
+
         if (elevationGraphView != null) {
             elevationGraphView.clearData();
         }
@@ -274,6 +487,13 @@ public class RouteManager {
     }
 
     /**
+     * Get waypoints
+     */
+    public List<GeoPoint> getWaypoints() {
+        return new ArrayList<>(routeWaypoints);
+    }
+
+    /**
      * Check if route exists
      */
     public boolean hasRoute() {
@@ -281,9 +501,81 @@ public class RouteManager {
     }
 
     /**
+     * Check if in Mapsforge mode
+     */
+    public boolean isMapsforgeMode() {
+        return isMapsforgeMode;
+    }
+
+    /**
+     * Check if visual display is available
+     */
+    public boolean isVisualDisplayAvailable() {
+        return !isMapsforgeMode && displayManager != null;
+    }
+
+    /**
+     * Get route statistics (works in both modes)
+     */
+    public RouteStats getRouteStats() {
+        if (drawnRoute.size() < 2) {
+            return new RouteStats(0, 0, 0);
+        }
+
+        double totalDistance = 0;
+        double elevationGain = 0;
+        double elevationLoss = 0;
+
+        for (int i = 0; i < drawnRoute.size() - 1; i++) {
+            GeoPoint p1 = drawnRoute.get(i);
+            GeoPoint p2 = drawnRoute.get(i + 1);
+
+            totalDistance += p1.distanceToAsDouble(p2);
+
+            double elevDiff = p2.getAltitude() - p1.getAltitude();
+            if (elevDiff > 0) {
+                elevationGain += elevDiff;
+            } else {
+                elevationLoss += Math.abs(elevDiff);
+            }
+        }
+
+        return new RouteStats(totalDistance, elevationGain, elevationLoss);
+    }
+
+    /**
+     * Route statistics container
+     */
+    public static class RouteStats {
+        public final double distanceMeters;
+        public final double elevationGainMeters;
+        public final double elevationLossMeters;
+
+        public RouteStats(double distance, double gain, double loss) {
+            this.distanceMeters = distance;
+            this.elevationGainMeters = gain;
+            this.elevationLossMeters = loss;
+        }
+
+        public double getDistanceKm() {
+            return distanceMeters / 1000.0;
+        }
+
+        @Override
+        public String toString() {
+            return String.format("Distance: %.2f km, Elevation: +%.0fm / -%.0fm",
+                    getDistanceKm(), elevationGainMeters, elevationLossMeters);
+        }
+    }
+
+    /**
      * Clean up resources
      */
     public void cleanup() {
         elevationFetcher.shutdown();
+
+        if (pointManager != null) {
+            pointManager.cleanup();
+        }
     }
 }

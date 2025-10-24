@@ -113,7 +113,7 @@ public class EnhancedSoilData {
      * Check if data is valid
      */
     public boolean isValid() {
-        return clayPercent > 0 || siltPercent > 0 || sandPercent > 0;
+        return (clayPercent > 0 || siltPercent > 0 || sandPercent > 0);
     }
 
     @Override

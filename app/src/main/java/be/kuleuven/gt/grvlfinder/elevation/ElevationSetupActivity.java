@@ -12,7 +12,7 @@ import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 
-import be.kuleuven.gt.grvlfinder.gpx_analysis.MainActivity;
+import be.kuleuven.gt.grvlfinder.main.MainActivity;
 import be.kuleuven.gt.grvlfinder.R;
 import be.kuleuven.gt.grvlfinder.data_utils.SRTMTileDownloader;
 

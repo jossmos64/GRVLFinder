@@ -66,23 +66,86 @@ public class BikeTypeManager {
         customWeights.put(key, value);
     }
 
+//    public Map<String, Integer> getCurrentWeights() {
+//        switch (currentBikeType) {
+//            case RACE_ROAD:
+//                return getRaceRoadWeights();
+//            case GRAVEL_BIKE:
+//                return getGravelBikeWeights();
+//            case RACE_BIKEPACKING:
+//                return getRaceBikepackingWeights();
+//            case GRAVEL_BIKEPACKING:
+//                return getGravelBikepackingWeights();
+//            case CUSTOM:
+//                return getCustomWeights();
+//            default:
+//                return getGravelBikeWeights();
+//        }
+//    }
+
     public Map<String, Integer> getCurrentWeights() {
+        if (currentBikeType == BikeType.CUSTOM) {
+            return new HashMap<>(customWeights);
+        }
+
+        // Return bike type-specific weights
+        Map<String, Integer> weights = new HashMap<>();
+
         switch (currentBikeType) {
             case RACE_ROAD:
-                return getRaceRoadWeights();
-            case GRAVEL_BIKE:
-                return getGravelBikeWeights();
-            case RACE_BIKEPACKING:
-                return getRaceBikepackingWeights();
-            case GRAVEL_BIKEPACKING:
-                return getGravelBikepackingWeights();
-            case CUSTOM:
-                return getCustomWeights();
-            default:
-                return getGravelBikeWeights();
-        }
-    }
+                weights.put("surface", 10);
+                weights.put("smoothness", 10);
+                weights.put("tracktype", 5);
+                weights.put("bicycle", 0);
+                weights.put("width", 8);
+                weights.put("length", 10);
+                weights.put("slope", 10);
+                break;
 
+            case GRAVEL_BIKE:
+                weights.put("surface", 10);
+                weights.put("smoothness", 8);
+                weights.put("tracktype", 10);
+                weights.put("bicycle", 0);
+                weights.put("width", 5);
+                weights.put("length", 10);
+                weights.put("slope", 8);
+                break;
+
+            case RACE_BIKEPACKING:
+                weights.put("surface", 8);
+                weights.put("smoothness", 6);
+                weights.put("tracktype", 8);
+                weights.put("bicycle", 0);
+                weights.put("width", 10);
+                weights.put("length", 10);
+                weights.put("slope", 7);
+                break;
+
+            case GRAVEL_BIKEPACKING:
+                weights.put("surface", 10);
+                weights.put("smoothness", 5);
+                weights.put("tracktype", 10);
+                weights.put("bicycle", 0);
+                weights.put("width", 8);
+                weights.put("length", 10);
+                weights.put("slope", 6);
+                break;
+
+            default:
+                // Default weights
+                weights.put("surface", 10);
+                weights.put("smoothness", 5);
+                weights.put("tracktype", 10);
+                weights.put("bicycle", 0);
+                weights.put("width", 10);
+                weights.put("length", 10);
+                weights.put("slope", 10);
+                break;
+        }
+
+        return weights;
+    }
     private Map<String, Integer> getRaceRoadWeights() {
         Map<String, Integer> weights = new HashMap<>();
         weights.put("surface", 30);    // High preference for good surfaces

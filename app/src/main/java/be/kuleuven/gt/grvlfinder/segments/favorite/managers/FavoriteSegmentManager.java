@@ -1,3 +1,4 @@
+// FavoriteSegmentManager.java - FIXED VERSION
 package be.kuleuven.gt.grvlfinder.segments.favorite.managers;
 
 import android.content.Context;
@@ -42,11 +43,19 @@ public class FavoriteSegmentManager {
     public FavoriteSegmentManager(Context context, MapView mapView) {
         this.context = context;
         this.mapView = mapView;
+
+        // Initialize category manager first
         this.categoryManager = new CategoryManager(context);
 
+        // Create storage directory with proper error handling
         File storageDir = new File(context.getFilesDir(), FAVORITES_DIR);
         if (!storageDir.exists()) {
-            storageDir.mkdirs();
+            boolean created = storageDir.mkdirs();
+            if (!created) {
+                Log.e(TAG, "Failed to create storage directory: " + storageDir.getAbsolutePath());
+            } else {
+                Log.d(TAG, "Created storage directory: " + storageDir.getAbsolutePath());
+            }
         }
 
         this.storage = new SegmentStorage(storageDir);
@@ -62,6 +71,7 @@ public class FavoriteSegmentManager {
 
     public void setSelectingMode(boolean selecting) {
         this.isSelectingForFavorite = selecting;
+        Log.d(TAG, "Selecting mode: " + selecting);
     }
 
     public boolean isInSelectingMode() {
@@ -69,34 +79,75 @@ public class FavoriteSegmentManager {
     }
 
     public void saveSegment(List<GeoPoint> points, String name, String categoryId, SaveCallback callback) {
-        if (points == null || points.size() < 2) {
-            if (callback != null) callback.onError("Not enough points to save");
+        Log.d(TAG, "saveSegment called with " + (points != null ? points.size() : 0) + " points");
+
+        // Validate input
+        if (points == null || points.isEmpty()) {
+            Log.e(TAG, "Points list is null or empty");
+            if (callback != null) callback.onError("No points provided");
+            return;
+        }
+
+        if (points.size() < 2) {
+            Log.e(TAG, "Not enough points: " + points.size());
+            if (callback != null) callback.onError("Need at least 2 points to save a segment");
+            return;
+        }
+
+        if (name == null || name.trim().isEmpty()) {
+            Log.e(TAG, "Invalid segment name");
+            if (callback != null) callback.onError("Segment name cannot be empty");
             return;
         }
 
         String id = UUID.randomUUID().toString();
-        FavoriteSegment segment = new FavoriteSegment(id, name, points);
+        FavoriteSegment segment = new FavoriteSegment(id, name.trim(), points);
 
         try {
+            Log.d(TAG, "Attempting to save segment: " + name);
+
+            // Save to storage
             storage.saveSegment(segment);
+            Log.d(TAG, "Segment saved to storage");
+
+            // Set visibility
             visibilityManager.setSegmentVisibility(id, true);
+            Log.d(TAG, "Visibility set for segment");
 
             // Add to category
-            if (categoryId != null) {
-                categoryManager.addSegmentToCategory(categoryId, id);
-            } else {
-                categoryManager.addSegmentToCategory(
-                        categoryManager.getDefaultCategory().getId(), id);
+            try {
+                if (categoryId != null && !categoryId.trim().isEmpty()) {
+                    categoryManager.addSegmentToCategory(categoryId, id);
+                    Log.d(TAG, "Added segment to category: " + categoryId);
+                } else {
+                    FavoriteCategory defaultCategory = categoryManager.getDefaultCategory();
+                    if (defaultCategory != null) {
+                        categoryManager.addSegmentToCategory(defaultCategory.getId(), id);
+                        Log.d(TAG, "Added segment to default category");
+                    } else {
+                        Log.w(TAG, "No default category available");
+                    }
+                }
+            } catch (Exception e) {
+                Log.e(TAG, "Error adding segment to category", e);
+                // Continue even if category assignment fails
             }
 
+            // Add overlay to map
             overlayManager.addSegment(segment, seg -> showSegmentOptions(seg));
+            mapView.invalidate();
+            Log.d(TAG, "Overlay added to map");
 
-            Log.d(TAG, "Saved favorite segment: " + name + " (" + points.size() + " points)");
-            if (callback != null) callback.onSuccess("Favorite segment saved: " + name);
+            Log.i(TAG, "Successfully saved segment: " + name + " (" + points.size() + " points)");
+            if (callback != null) {
+                callback.onSuccess("Saved: " + name);
+            }
 
         } catch (Exception e) {
-            Log.e(TAG, "Error saving segment", e);
-            if (callback != null) callback.onError("Failed to save: " + e.getMessage());
+            Log.e(TAG, "Error saving segment: " + name, e);
+            if (callback != null) {
+                callback.onError("Failed to save: " + e.getMessage());
+            }
         }
     }
 
@@ -105,44 +156,95 @@ public class FavoriteSegmentManager {
     }
 
     public void savePolylineAsSegment(PolylineResult polyline, String name, SaveCallback callback) {
+        if (polyline == null) {
+            Log.e(TAG, "Polyline is null");
+            if (callback != null) callback.onError("Invalid polyline");
+            return;
+        }
         saveSegment(polyline.getPoints(), name, callback);
     }
 
     public void savePolylineAsSegment(PolylineResult polyline, String name, String categoryId, SaveCallback callback) {
+        if (polyline == null) {
+            Log.e(TAG, "Polyline is null");
+            if (callback != null) callback.onError("Invalid polyline");
+            return;
+        }
         saveSegment(polyline.getPoints(), name, categoryId, callback);
     }
 
     public void deleteSegment(String segmentId, DeleteCallback callback) {
+        Log.d(TAG, "Deleting segment: " + segmentId);
+
+        if (segmentId == null || segmentId.trim().isEmpty()) {
+            Log.e(TAG, "Invalid segment ID");
+            if (callback != null) callback.onError("Invalid segment ID");
+            return;
+        }
+
         FavoriteSegment segment = storage.getSegmentById(segmentId);
 
         if (segment == null) {
+            Log.e(TAG, "Segment not found: " + segmentId);
             if (callback != null) callback.onError("Segment not found");
             return;
         }
 
-        overlayManager.removeSegment(segmentId);
+        String segmentName = segment.getName();
 
-        FavoriteCategory category = categoryManager.getCategoryForSegment(segmentId);
-        if (category != null) {
-            categoryManager.removeSegmentFromCategory(category.getId(), segmentId);
+        try {
+            // Remove overlay
+            overlayManager.removeSegment(segmentId);
+            Log.d(TAG, "Removed overlay for segment");
+
+            // Remove from category
+            FavoriteCategory category = categoryManager.getCategoryForSegment(segmentId);
+            if (category != null) {
+                categoryManager.removeSegmentFromCategory(category.getId(), segmentId);
+                Log.d(TAG, "Removed segment from category");
+            }
+
+            // Delete from storage
+            boolean deleted = storage.deleteSegment(segmentId);
+            if (!deleted) {
+                Log.w(TAG, "Storage deletion returned false for: " + segmentId);
+            }
+
+            // Remove visibility tracking
+            visibilityManager.removeSegment(segmentId);
+
+            Log.i(TAG, "Successfully deleted segment: " + segmentName);
+            if (callback != null) {
+                callback.onSuccess("Deleted: " + segmentName);
+            }
+
+        } catch (Exception e) {
+            Log.e(TAG, "Error deleting segment: " + segmentName, e);
+            if (callback != null) {
+                callback.onError("Failed to delete: " + e.getMessage());
+            }
         }
-
-        storage.deleteSegment(segmentId);
-        visibilityManager.removeSegment(segmentId);
-
-        Log.d(TAG, "Deleted segment: " + segment.getName());
-        if (callback != null) callback.onSuccess("Segment deleted");
     }
 
     public void renameSegment(String segmentId, String newName) {
+        Log.d(TAG, "Renaming segment " + segmentId + " to: " + newName);
+
+        if (newName == null || newName.trim().isEmpty()) {
+            Log.e(TAG, "Invalid new name");
+            return;
+        }
+
         FavoriteSegment segment = storage.getSegmentById(segmentId);
         if (segment != null) {
-            segment.setName(newName);
+            segment.setName(newName.trim());
             try {
                 storage.saveSegment(segment);
+                Log.d(TAG, "Segment renamed successfully");
             } catch (Exception e) {
                 Log.e(TAG, "Error renaming segment", e);
             }
+        } else {
+            Log.e(TAG, "Segment not found for rename: " + segmentId);
         }
     }
 
@@ -172,10 +274,15 @@ public class FavoriteSegmentManager {
     }
 
     public void refreshSegments() {
+        Log.d(TAG, "Refreshing segments");
         overlayManager.clearAll();
-        for (FavoriteSegment segment : storage.getAllSegments()) {
+        List<FavoriteSegment> segments = storage.getAllSegments();
+        Log.d(TAG, "Refreshing " + segments.size() + " segments");
+
+        for (FavoriteSegment segment : segments) {
             overlayManager.addSegment(segment, seg -> showSegmentOptions(seg));
         }
+        mapView.invalidate();
     }
 
     public List<FavoriteSegment> getAllSegments() {
@@ -209,28 +316,43 @@ public class FavoriteSegmentManager {
     }
 
     private void loadAllSegments() {
-        List<FavoriteSegment> segments = storage.loadAllSegments();
+        Log.d(TAG, "Loading all segments from storage");
 
-        for (FavoriteSegment segment : segments) {
-            visibilityManager.setSegmentVisibility(segment.getId(), true);
+        try {
+            List<FavoriteSegment> segments = storage.loadAllSegments();
+            Log.d(TAG, "Loaded " + segments.size() + " segments from storage");
 
-            FavoriteCategory category = categoryManager.getCategoryForSegment(segment.getId());
-            if (category == null) {
-                categoryManager.addSegmentToCategory(
-                        categoryManager.getDefaultCategory().getId(),
-                        segment.getId());
+            for (FavoriteSegment segment : segments) {
+                visibilityManager.setSegmentVisibility(segment.getId(), true);
+
+                // Ensure segment is in a category
+                FavoriteCategory category = categoryManager.getCategoryForSegment(segment.getId());
+                if (category == null) {
+                    FavoriteCategory defaultCategory = categoryManager.getDefaultCategory();
+                    if (defaultCategory != null) {
+                        categoryManager.addSegmentToCategory(defaultCategory.getId(), segment.getId());
+                    }
+                }
+
+                overlayManager.addSegment(segment, seg -> showSegmentOptions(seg));
             }
 
-            overlayManager.addSegment(segment, seg -> showSegmentOptions(seg));
-        }
+            mapView.invalidate();
+            Log.i(TAG, "Successfully loaded " + segments.size() + " favorite segments");
 
-        Log.d(TAG, "Loaded " + segments.size() + " favorite segments");
+        } catch (Exception e) {
+            Log.e(TAG, "Error loading segments", e);
+        }
     }
 
     private void showSegmentOptions(FavoriteSegment segment) {
-        SegmentDialogHelper dialogHelper = new SegmentDialogHelper(
-                context, this, categoryManager);
-        dialogHelper.showSegmentOptions(segment);
+        try {
+            SegmentDialogHelper dialogHelper = new SegmentDialogHelper(
+                    context, this, categoryManager);
+            dialogHelper.showSegmentOptions(segment);
+        } catch (Exception e) {
+            Log.e(TAG, "Error showing segment options", e);
+        }
     }
 
     public interface SaveCallback {
