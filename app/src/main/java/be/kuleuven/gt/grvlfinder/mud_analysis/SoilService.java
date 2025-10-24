@@ -20,6 +20,11 @@ import java.util.concurrent.Executors;
  * Data: © ISRIC (CC-BY 4.0)
  * API Docs: https://rest.isric.org/soilgrids/v2.0/docs
  */
+/**
+ * @deprecated Use {@link EnhancedOfflineSoilService} instead.
+ * API-based soil service. Offline GeoTIFF service is preferred.
+ */
+@Deprecated
 public class SoilService {
     private static final String TAG = "SoilService";
     private static final String SOILGRIDS_URL = "https://rest.isric.org/soilgrids/v2.0/properties/query";

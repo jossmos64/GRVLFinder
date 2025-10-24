@@ -43,6 +43,8 @@ import be.kuleuven.gt.grvlfinder.streetview.model.MapillarySequence;
 import be.kuleuven.gt.grvlfinder.streetview.repository.MapillaryRepository;
 import be.kuleuven.gt.grvlfinder.streetview.util.ImageLoader;
 
+import be.kuleuven.gt.grvlfinder.tire_recommendations.TireRecommendationEngine;
+
 public class EnhancedPolylineDetailsDialog {
 
     private static final int BG_COLOR = Color.parseColor("#f2ead7");
@@ -146,6 +148,10 @@ public class EnhancedPolylineDetailsDialog {
         // Slope Card (with average slope)
         LinearLayout slopeCard = createSlopeCard(context, polylineResult, weatherCalc);
         container.addView(slopeCard);
+        addSpacing(container, context, 12);
+
+        LinearLayout tireCard = createTireRecommendationCard(context, polylineResult, weatherCalc);
+        container.addView(tireCard);
         addSpacing(container, context, 12);
 
         // OSM Tags Card
@@ -592,21 +598,33 @@ public class EnhancedPolylineDetailsDialog {
         List<GeoPoint> points = road.getPoints();
         GeoPoint midpoint = points.get(points.size() / 2);
 
-        // Calculate average slope for better analysis
-        double avgSlope = calculateAverageSlope(points);
+        // Get OSM tags from the road (IMPORTANT!)
+        Map<String, String> osmTags = road.getTags();
 
-        android.app.Dialog loadingDialog = EnhancedMudAnalysisDialog.showLoading(context);
+        // Get slope data
+        double avgSlope = road.getMaxSlopePercent();
+        if (avgSlope < 0) {
+            avgSlope = calculateAverageSlope(points);
+        }
 
-        // Use MudAwareScoreCalculator if available
-        if (weatherCalc instanceof MudAwareScoreCalculator) {
-            MudAwareScoreCalculator mudCalc = (MudAwareScoreCalculator) weatherCalc;
+        Log.d("MudAnalysis", String.format("Analyzing road: location=%.6f,%.6f slope=%.1f%% surface=%s",
+                midpoint.getLatitude(), midpoint.getLongitude(), avgSlope,
+                osmTags != null ? osmTags.get("surface") : "unknown"));
 
-            mudCalc.analyzeMudRisk(midpoint, avgSlope,
-                    new MudAwareScoreCalculator.MudAnalysisCallback() {
+        android.app.Dialog loadingDialog = be.kuleuven.gt.grvlfinder.mud_analysis.MudAnalysisDialog.showLoading(context);
+
+        // Use V1 calculator with OSM tags
+        if (weatherCalc instanceof be.kuleuven.gt.grvlfinder.mud_analysis.MudAwareScoreCalculator) {
+            be.kuleuven.gt.grvlfinder.mud_analysis.MudAwareScoreCalculator mudCalc =
+                    (be.kuleuven.gt.grvlfinder.mud_analysis.MudAwareScoreCalculator) weatherCalc;
+
+            // PASS OSM TAGS to the analysis
+            mudCalc.analyzeMudRisk(midpoint, osmTags, avgSlope,
+                    new be.kuleuven.gt.grvlfinder.mud_analysis.MudAwareScoreCalculator.MudAnalysisCallback() {
                         @Override
-                        public void onAnalysisComplete(MudIndexCalculator.MudAnalysis analysis) {
+                        public void onAnalysisComplete(be.kuleuven.gt.grvlfinder.mud_analysis.MudIndexCalculator.MudAnalysis analysis) {
                             loadingDialog.dismiss();
-                            MudAnalysisDialog.show(context, analysis);
+                            be.kuleuven.gt.grvlfinder.mud_analysis.MudAnalysisDialog.show(context, analysis);
                         }
 
                         @Override
@@ -1109,6 +1127,221 @@ public class EnhancedPolylineDetailsDialog {
 
         card.addView(content);
         return card;
+    }
+
+    private static LinearLayout createTireRecommendationCard(Context context, PolylineResult polylineResult,
+                                                             WeatherAwareScoreCalculator weatherCalc) {
+        LinearLayout card = createCard(context);
+        LinearLayout content = new LinearLayout(context);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dpToPx(context, 16), dpToPx(context, 16),
+                dpToPx(context, 16), dpToPx(context, 16));
+
+        TextView sectionTitle = new TextView(context);
+        sectionTitle.setText("🚴 Tire Recommendation");
+        sectionTitle.setTextSize(16f);
+        sectionTitle.setTypeface(Typeface.DEFAULT_BOLD);
+        sectionTitle.setTextColor(TEXT_COLOR);
+        content.addView(sectionTitle);
+
+        addSpacing(content, context, 12);
+
+        // Generate recommendation
+        double msi = 0.0;
+        boolean hasWeather = false;
+
+        if (weatherCalc != null && weatherCalc instanceof MudAwareScoreCalculator) {
+            MudAwareScoreCalculator mudCalc = (MudAwareScoreCalculator) weatherCalc;
+            hasWeather = weatherCalc.hasWeatherData();
+
+            // Try to get cached mud analysis for this road
+            if (polylineResult.getPoints() != null && !polylineResult.getPoints().isEmpty()) {
+                List<GeoPoint> points = polylineResult.getPoints();
+                GeoPoint midpoint = points.get(points.size() / 2);
+
+                MudIndexCalculator.MudAnalysis cachedAnalysis = mudCalc.getCachedMudAnalysis(midpoint);
+                if (cachedAnalysis != null) {
+                    msi = cachedAnalysis.mudSusceptibilityIndex;
+                    Log.d("TireCard", String.format("Using cached MSI: %.2f", msi));
+                } else if (weatherCalc.getCurrentWeatherCondition().isMuddy()) {
+                    // Fallback: if muddy but no cached analysis, use moderate MSI
+                    msi = 0.5;
+                    Log.d("TireCard", "No cached MSI, using fallback for muddy conditions: 0.5");
+                }
+            }
+        }
+
+        double maxSlope = calculateMaxSlope(polylineResult.getPoints());
+        double lengthKm = calculateTotalDistance(polylineResult.getPoints()) / 1000.0;
+
+        TireRecommendationEngine.TireRecommendation tireRec =
+                TireRecommendationEngine.generateRecommendation(
+                        polylineResult.getTags(),
+                        msi,
+                        maxSlope,
+                        lengthKm,
+                        hasWeather
+                );
+
+        // Display primary recommendation with icon
+        LinearLayout primaryBox = new LinearLayout(context);
+        primaryBox.setOrientation(LinearLayout.VERTICAL);
+        primaryBox.setPadding(dpToPx(context, 12), dpToPx(context, 12),
+                dpToPx(context, 12), dpToPx(context, 12));
+
+        GradientDrawable primaryBg = new GradientDrawable();
+        primaryBg.setColor(Color.parseColor("#E8F5E9")); // Light green
+        primaryBg.setCornerRadius(dpToPx(context, 8));
+        primaryBg.setStroke(dpToPx(context, 2), Color.parseColor("#4CAF50"));
+        primaryBox.setBackground(primaryBg);
+
+        TextView primaryText = new TextView(context);
+        primaryText.setText(tireRec.primaryRecommendation);
+        primaryText.setTextSize(14f);
+        primaryText.setTextColor(Color.parseColor("#2E7D32"));
+        primaryText.setTypeface(Typeface.DEFAULT_BOLD);
+        primaryBox.addView(primaryText);
+
+        content.addView(primaryBox);
+
+        addSpacing(content, context, 12);
+
+        // Width section
+        addTireDetailSection(context, content, "📏 Width", tireRec.widthRecommendation);
+
+        // Tread section
+        addTireDetailSection(context, content, "🔧 Tread Pattern", tireRec.treadRecommendation);
+
+        // Casing section
+        addTireDetailSection(context, content, "🛡️ Casing", tireRec.casingRecommendation);
+
+        // Warning if present
+        if (tireRec.warningMessage != null && !tireRec.warningMessage.isEmpty()) {
+            addSpacing(content, context, 12);
+
+            LinearLayout warningBox = new LinearLayout(context);
+            warningBox.setOrientation(LinearLayout.VERTICAL);
+            warningBox.setPadding(dpToPx(context, 12), dpToPx(context, 12),
+                    dpToPx(context, 12), dpToPx(context, 12));
+
+            GradientDrawable warningBg = new GradientDrawable();
+            warningBg.setColor(Color.parseColor("#FFF3E0")); // Light orange
+            warningBg.setCornerRadius(dpToPx(context, 8));
+            warningBg.setStroke(dpToPx(context, 2), Color.parseColor("#FF9800"));
+            warningBox.setBackground(warningBg);
+
+            TextView warningText = new TextView(context);
+            warningText.setText(tireRec.warningMessage);
+            warningText.setTextSize(12f);
+            warningText.setTextColor(Color.parseColor("#E65100"));
+            warningBox.addView(warningText);
+
+            content.addView(warningBox);
+        }
+
+        addSpacing(content, context, 12);
+
+        // "View Full Report" button
+        Button fullReportBtn = createModernButton(context, "📋 View Full Tire Guide", false);
+        fullReportBtn.setOnClickListener(v -> {
+            showFullTireReport(context, tireRec);
+        });
+        content.addView(fullReportBtn);
+
+        // Confidence indicator
+        addSpacing(content, context, 8);
+        TextView confidenceText = new TextView(context);
+        confidenceText.setText(String.format(Locale.US,
+                "Confidence: %d%% (based on road data quality)",
+                tireRec.confidenceScore));
+        confidenceText.setTextSize(11f);
+        confidenceText.setTextColor(Color.parseColor("#666666"));
+        confidenceText.setGravity(Gravity.CENTER);
+        content.addView(confidenceText);
+
+        card.addView(content);
+        return card;
+    }
+
+    /**
+     * Helper method to add tire detail sections
+     */
+    private static void addTireDetailSection(Context context, LinearLayout parent,
+                                             String title, String content) {
+        addSpacing(parent, context, 8);
+
+        TextView titleView = new TextView(context);
+        titleView.setText(title);
+        titleView.setTextSize(13f);
+        titleView.setTypeface(Typeface.DEFAULT_BOLD);
+        titleView.setTextColor(Color.parseColor("#555555"));
+        parent.addView(titleView);
+
+        addSpacing(parent, context, 4);
+
+        TextView contentView = new TextView(context);
+        contentView.setText(content);
+        contentView.setTextSize(12f);
+        contentView.setTextColor(Color.parseColor("#666666"));
+        contentView.setLineSpacing(dpToPx(context, 2), 1.0f);
+        parent.addView(contentView);
+    }
+
+    /**
+     * Show full tire recommendation report in a dialog
+     */
+    private static void showFullTireReport(Context context,
+                                           TireRecommendationEngine.TireRecommendation rec) {
+        android.app.AlertDialog.Builder builder = new android.app.AlertDialog.Builder(context);
+
+        ScrollView scrollView = new ScrollView(context);
+        TextView reportText = new TextView(context);
+        reportText.setText(rec.getFullReport());
+        reportText.setTextSize(12f);
+        reportText.setTextColor(Color.parseColor("#333333"));
+        reportText.setTypeface(Typeface.MONOSPACE);
+        reportText.setPadding(dpToPx(context, 16), dpToPx(context, 16),
+                dpToPx(context, 16), dpToPx(context, 16));
+        reportText.setLineSpacing(dpToPx(context, 4), 1.0f);
+
+        scrollView.addView(reportText);
+
+        builder.setTitle("Complete Tire Guide")
+                .setView(scrollView)
+                .setPositiveButton("Close", null)
+                .setNeutralButton("Share", (dialog, which) -> {
+                    // Share functionality
+                    android.content.Intent shareIntent = new android.content.Intent(android.content.Intent.ACTION_SEND);
+                    shareIntent.setType("text/plain");
+                    shareIntent.putExtra(android.content.Intent.EXTRA_SUBJECT, "Tire Recommendation");
+                    shareIntent.putExtra(android.content.Intent.EXTRA_TEXT, rec.getFullReport());
+                    context.startActivity(android.content.Intent.createChooser(shareIntent, "Share via"));
+                })
+                .show();
+    }
+
+    /**
+     * Calculate maximum slope from points (helper method)
+     */
+    private static double calculateMaxSlope(List<GeoPoint> points) {
+        if (points == null || points.size() < 2) return 0.0;
+
+        double maxSlope = 0.0;
+
+        for (int i = 1; i < points.size(); i++) {
+            GeoPoint p1 = points.get(i - 1);
+            GeoPoint p2 = points.get(i);
+
+            double elevationDiff = Math.abs(p2.getAltitude() - p1.getAltitude());
+            double horizontalDist = calculateDistance(p1, p2);
+
+            if (horizontalDist > 10.0) { // Ignore very short segments
+                double slope = (elevationDiff / horizontalDist) * 100.0;
+                maxSlope = Math.max(maxSlope, slope);
+            }
+        }
+
+        return maxSlope;
     }
 
     private static int getSlopeColor(double slope) {

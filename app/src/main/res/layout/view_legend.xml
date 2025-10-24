@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/legendView"
     android:orientation="vertical"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
     android:background="#B3f2ead7"
-    android:padding="12dp">
+    android:padding="12dp"
+    app:cornerRadius="8dp">
 
     <TextView
         android:id="@+id/legendTitle"
@@ -13,7 +15,7 @@
         android:layout_height="wrap_content"
         android:text="Gravel Legend"
         android:fontFamily="@font/baloo_bhaina"
-        android:textSize="13sp"
+        android:textSize="18dp"
         android:textStyle="bold"
         android:textColor="#000000" />
 
@@ -48,7 +50,7 @@
                 android:text=" Good"
                 android:fontFamily="@font/baloo_bhaina"
                 android:textColor="#000000"
-                android:textSize="11sp"
+                android:textSize="15dp"
                 android:layout_marginStart="6dp" />
         </LinearLayout>
 
@@ -77,7 +79,7 @@
                 android:text=" OK"
                 android:fontFamily="@font/baloo_bhaina"
                 android:textColor="#000000"
-                android:textSize="11sp"
+                android:textSize="15dp"
                 android:layout_marginStart="6dp" />
         </LinearLayout>
 
@@ -106,7 +108,7 @@
                 android:text=" Avoid"
                 android:fontFamily="@font/baloo_bhaina"
                 android:textColor="#000000"
-                android:textSize="11sp"
+                android:textSize="15dp"
                 android:layout_marginStart="6dp" />
         </LinearLayout>
 
@@ -135,9 +137,30 @@
                 android:text=" Asphalt"
                 android:fontFamily="@font/baloo_bhaina"
                 android:textColor="#000000"
-                android:textSize="11sp"
+                android:textSize="15dp"
                 android:layout_marginStart="6dp" />
         </LinearLayout>
 
+    </LinearLayout>
+
+    <!-- Weather Influence Toggle -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <Switch
+            android:id="@+id/weatherInfluenceSwitch"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Weather Influence"
+            android:textColor="#475e41"
+            android:backgroundTint="#475e41"
+            android:textSize="12sp"
+            android:checked="true"
+
+            app:thumbTint="@color/text_color"
+            app:trackTint="@color/text_color"/>
     </LinearLayout>
 </LinearLayout>

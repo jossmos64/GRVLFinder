@@ -1,0 +1,16 @@
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_checked="true">
+        <shape android:shape="rectangle">
+            <solid android:color="#DD4169E1"/> <!-- groen -->
+            <corners android:radius="8dp"/>
+            <stroke android:width="2dp" android:color="#DD203470"/>
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#DD8da5ed"/> <!-- lichter groen als uit -->
+            <corners android:radius="8dp"/>
+            <stroke android:width="2dp" android:color="#DD203470"/>
+        </shape>
+    </item>
+</selector>

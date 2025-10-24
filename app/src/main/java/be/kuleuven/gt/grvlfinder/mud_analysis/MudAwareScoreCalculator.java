@@ -14,15 +14,9 @@ import be.kuleuven.gt.grvlfinder.weather.WeatherAwareScoreCalculator;
 import be.kuleuven.gt.grvlfinder.weather.model.WeatherCondition;
 
 /**
- * Enhanced score calculator with integrated Mud Susceptibility Analysis
- * NOW USES OFFLINE SOIL DATA from GeoTIFF files!
- *
- * This calculator:
- * 1. Fetches soil data OFFLINE from assets/soil_tiles/*.tif
- * 2. Falls back to API only if offline fails
- * 3. Combines with weather and terrain data
- * 4. Calculates Mud Susceptibility Index (MSI)
- * 5. Applies penalties to muddy roads
+ * Enhanced with OSM tags for mud analysis
+ * IMPORTANT: Quality scores are NOT affected by OSM tags
+ * OSM tags ONLY affect mud risk (MSI)
  */
 public class MudAwareScoreCalculator extends WeatherAwareScoreCalculator {
     private static final String TAG = "MudAwareScoreCalc";
@@ -36,12 +30,9 @@ public class MudAwareScoreCalculator extends WeatherAwareScoreCalculator {
         super(weights);
         this.context = context;
         this.offlineSoilService = new OfflineSoilService(context);
-        Log.d(TAG, "✓ MudAwareScoreCalculator initialized with offline soil service");
+        Log.d(TAG, "✓ MudAwareScoreCalculator initialized with OSM surface support");
     }
 
-    /**
-     * Enable/disable mud analysis (can be expensive with API calls)
-     */
     public void setMudAnalysisEnabled(boolean enabled) {
         this.mudAnalysisEnabled = enabled;
     }
@@ -50,16 +41,12 @@ public class MudAwareScoreCalculator extends WeatherAwareScoreCalculator {
         return mudAnalysisEnabled;
     }
 
-    /**
-     * Calculate score with mud susceptibility analysis
-     */
     @Override
     public int calculateScoreWithSlope(Map<String, String> tags, List<GeoPoint> points,
                                        double maxSlopePercent) {
-        // Get base score from weather-aware calculator
+        // Quality score is NOT affected by OSM tags
         int baseScore = super.calculateScoreWithSlope(tags, points, maxSlopePercent);
 
-        // Apply mud penalty if enabled
         if (mudAnalysisEnabled && shouldAnalyzeMud(tags)) {
             int mudPenalty = calculateMudPenalty(tags, points, maxSlopePercent);
 
@@ -74,16 +61,12 @@ public class MudAwareScoreCalculator extends WeatherAwareScoreCalculator {
         return baseScore;
     }
 
-    /**
-     * Determine if mud analysis is needed for this road
-     */
     private boolean shouldAnalyzeMud(Map<String, String> tags) {
         String surface = tags.get("surface");
         if (surface == null) return false;
 
         surface = surface.toLowerCase();
 
-        // Only analyze unpaved surfaces
         return surface.contains("dirt") ||
                 surface.contains("ground") ||
                 surface.contains("earth") ||
@@ -92,17 +75,12 @@ public class MudAwareScoreCalculator extends WeatherAwareScoreCalculator {
                 surface.contains("compacted");
     }
 
-    /**
-     * Calculate mud-based score penalty
-     */
     private int calculateMudPenalty(Map<String, String> tags, List<GeoPoint> points,
                                     double slopePercent) {
         if (points == null || points.isEmpty()) return 0;
 
-        // Use midpoint of road for analysis
         GeoPoint midpoint = points.get(points.size() / 2);
 
-        // Check cache first (avoid redundant API calls)
         String cacheKey = String.format("%.4f,%.4f",
                 midpoint.getLatitude(), midpoint.getLongitude());
 
@@ -111,17 +89,14 @@ public class MudAwareScoreCalculator extends WeatherAwareScoreCalculator {
             return MudIndexCalculator.calculateScorePenalty(cached);
         }
 
-        // For now, return 0 - actual implementation would fetch soil data
-        // This requires async operations, so better done in OverpassService
         return 0;
     }
 
     /**
-     * Perform full mud analysis for a specific location
-     * NOW USES OFFLINE SOIL DATA FIRST!
+     * NEW: Analyze mud risk WITH OSM tags
      */
-    public void analyzeMudRisk(GeoPoint location, double slopePercent,
-                               MudAnalysisCallback callback) {
+    public void analyzeMudRisk(GeoPoint location, Map<String, String> osmTags,
+                               double slopePercent, MudAnalysisCallback callback) {
         if (!mudAnalysisEnabled) {
             if (callback != null) {
                 callback.onError("Mud analysis is disabled");
@@ -129,51 +104,51 @@ public class MudAwareScoreCalculator extends WeatherAwareScoreCalculator {
             return;
         }
 
-        Log.d(TAG, "Starting mud analysis for: " + location);
+        Log.d(TAG, "Starting mud analysis with OSM tags for: " + location);
 
-        // Try OFFLINE soil data first (much faster!)
         new Thread(() -> {
             try {
-                Log.d(TAG, "🔍 Attempting to read OFFLINE soil data from GeoTIFF files...");
+                Log.d(TAG, "📖 Reading OFFLINE soil data from GeoTIFF files...");
 
                 SoilService.SoilData soilData = offlineSoilService.getSoilData(location);
 
                 if (soilData != null && soilData.sandPercent > 0) {
-                    // SUCCESS: Got offline data!
-                    Log.d(TAG, "✓ SUCCESS: Using OFFLINE soil data from GeoTIFF tiles");
-                    completeMudAnalysis(location, soilData, slopePercent, callback);
+                    Log.d(TAG, "✓ SUCCESS: Using OFFLINE soil data");
+                    completeMudAnalysis(location, soilData, osmTags, slopePercent, callback);
                 } else {
-                    // FALLBACK: Try API (will likely fail with 500 error)
                     Log.w(TAG, "⚠ Offline data not available, trying API fallback...");
-                    fallbackToApiSoilData(location, slopePercent, callback);
+                    fallbackToApiSoilData(location, osmTags, slopePercent, callback);
                 }
             } catch (Exception e) {
-                Log.e(TAG, "❌ Offline soil data failed: " + e.getMessage(), e);
-                Log.w(TAG, "Trying API fallback...");
-                fallbackToApiSoilData(location, slopePercent, callback);
+                Log.e(TAG, "✗ Offline soil data failed: " + e.getMessage(), e);
+                fallbackToApiSoilData(location, osmTags, slopePercent, callback);
             }
         }).start();
     }
 
     /**
-     * Fallback to API-based soil data (likely to fail with HTTP 500)
+     * BACKWARD COMPATIBILITY: Analyze without OSM tags
      */
-    private void fallbackToApiSoilData(GeoPoint location, double slopePercent,
-                                       MudAnalysisCallback callback) {
+    public void analyzeMudRisk(GeoPoint location, double slopePercent,
+                               MudAnalysisCallback callback) {
+        analyzeMudRisk(location, null, slopePercent, callback);
+    }
+
+    private void fallbackToApiSoilData(GeoPoint location, Map<String, String> osmTags,
+                                       double slopePercent, MudAnalysisCallback callback) {
         Log.d(TAG, "Attempting API soil data fetch...");
 
         SoilService.fetchSoilData(location, new SoilService.SoilCallback() {
             @Override
             public void onSoilDataReceived(SoilService.SoilData soilData) {
                 Log.d(TAG, "✓ API soil data received");
-                completeMudAnalysis(location, soilData, slopePercent, callback);
+                completeMudAnalysis(location, soilData, osmTags, slopePercent, callback);
             }
 
             @Override
             public void onError(String error) {
-                Log.e(TAG, "❌ API soil data fetch failed: " + error);
+                Log.e(TAG, "✗ API soil data fetch failed: " + error);
 
-                // Notify user on main thread
                 new Handler(Looper.getMainLooper()).post(() -> {
                     if (callback != null) {
                         callback.onError("Soil data unavailable: " + error);
@@ -183,59 +158,44 @@ public class MudAwareScoreCalculator extends WeatherAwareScoreCalculator {
         });
     }
 
-    /**
-     * Complete the mud analysis with soil data from either offline or API
-     */
     private void completeMudAnalysis(GeoPoint location, SoilService.SoilData soilData,
-                                     double slopePercent, MudAnalysisCallback callback) {
-        // Get elevation (use offline service if available)
+                                     Map<String, String> osmTags, double slopePercent,
+                                     MudAnalysisCallback callback) {
         double elevation = 0.0;
         if (context != null) {
             OfflineElevationService elevService = new OfflineElevationService(context);
             elevation = elevService.getElevation(location);
         }
 
-        // Get weather condition (should already be loaded)
         WeatherCondition weather = getCurrentWeatherCondition();
 
-        // Calculate MSI
+        // Calculate MSI WITH OSM tags
         MudIndexCalculator.MudAnalysis analysis =
-                MudIndexCalculator.calculateMSI(soilData, weather, elevation, slopePercent);
+                MudIndexCalculator.calculateMSI(soilData, osmTags, weather, elevation, slopePercent);
 
-        // Cache result
         String cacheKey = String.format("%.4f,%.4f",
                 location.getLatitude(), location.getLongitude());
         mudCache.put(cacheKey, analysis);
 
-        Log.d(TAG, String.format("✓ Mud analysis complete: MSI=%.2f (%s)",
-                analysis.mudSusceptibilityIndex, analysis.riskCategory));
+        Log.d(TAG, String.format("✓ Mud analysis complete: MSI=%.2f (%s) | Surface factor=%.2f",
+                analysis.mudSusceptibilityIndex, analysis.riskCategory, analysis.surfaceTypeFactor));
 
-        // Return result on main thread
         if (callback != null) {
             new Handler(Looper.getMainLooper()).post(() ->
                     callback.onAnalysisComplete(analysis));
         }
     }
 
-    /**
-     * Get cached mud analysis for a location
-     */
     public MudIndexCalculator.MudAnalysis getCachedMudAnalysis(GeoPoint location) {
         String cacheKey = String.format("%.4f,%.4f",
                 location.getLatitude(), location.getLongitude());
         return mudCache.get(cacheKey);
     }
 
-    /**
-     * Clear mud analysis cache
-     */
     public void clearMudCache() {
         mudCache.clear();
     }
 
-    /**
-     * Get mud risk summary for current conditions
-     */
     public String getMudRiskSummary() {
         if (!mudAnalysisEnabled) {
             return "Mud analysis disabled";
@@ -266,9 +226,6 @@ public class MudAwareScoreCalculator extends WeatherAwareScoreCalculator {
         return summary.toString();
     }
 
-    /**
-     * Callback interface for mud analysis
-     */
     public interface MudAnalysisCallback {
         void onAnalysisComplete(MudIndexCalculator.MudAnalysis analysis);
         void onError(String error);

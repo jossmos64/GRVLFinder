@@ -11,7 +11,7 @@ import com.google.android.material.tabs.TabLayout;
 import com.google.android.material.tabs.TabLayoutMediator;
 
 import be.kuleuven.gt.grvlfinder.legal.LegalAcceptanceActivity;
-import be.kuleuven.gt.grvlfinder.gpx_analysis.MainActivity;
+import be.kuleuven.gt.grvlfinder.main.MainActivity;
 import be.kuleuven.gt.grvlfinder.R;
 import be.kuleuven.gt.grvlfinder.legal.LicensesActivity;
 

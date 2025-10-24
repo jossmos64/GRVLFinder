@@ -45,6 +45,17 @@ public class PremiumElevationGraphView extends View {
     private boolean enableTouch = true;
     private float touchX = -1;
     private float touchY = -1;
+    private boolean useSimplifiedRendering = false;
+
+    // Bike type affects category → color mapping (reuse map UI colors)
+    private be.kuleuven.gt.grvlfinder.bike_type.BikeTypeManager bikeTypeManager;
+
+    // Lightweight spatial index for roads (bbox with small padding)
+    private static class RoadBounds {
+        PolylineResult road;
+        double minLat, maxLat, minLon, maxLon;
+    }
+    private final java.util.List<RoadBounds> roadBoundsIndex = new java.util.ArrayList<>();
 
     public PremiumElevationGraphView(Context context) {
         super(context);
@@ -100,6 +111,7 @@ public class PremiumElevationGraphView extends View {
 
     public void updateRoute(List<GeoPoint> routePoints, List<PolylineResult> roadResults) {
         this.lastResults = roadResults;
+        rebuildRoadBoundsIndex();
         updateRoute(routePoints);
     }
 
@@ -111,9 +123,19 @@ public class PremiumElevationGraphView extends View {
             return;
         }
 
+        // NEW: Simplify route first to reduce processing
+        // The graph doesn't need every single point - 500-1000 points is plenty
+        List<GeoPoint> simplified = routePoints;
+        if (routePoints.size() > 1000) {
+            // Use a fixed tolerance for graph display
+            simplified = be.kuleuven.gt.grvlfinder.routing.utils.RouteSimplifier
+                    .simplifyDouglasPeucker(routePoints, 15.0); // 15 meter tolerance
+            Log.d(TAG, "Simplified for graph: " + routePoints.size() + " → " + simplified.size());
+        }
+
         // Use improved elevation processor
         ImprovedElevationProcessor.ProcessedElevation processed =
-                ImprovedElevationProcessor.processElevationData(routePoints);
+                ImprovedElevationProcessor.processElevationData(simplified);
 
         if (processed == null) {
             clearData();
@@ -193,10 +215,48 @@ public class PremiumElevationGraphView extends View {
         invalidate();
     }
 
+    public void setBikeTypeManager(be.kuleuven.gt.grvlfinder.bike_type.BikeTypeManager manager) {
+        this.bikeTypeManager = manager;
+    }
+
+    private void rebuildRoadBoundsIndex() {
+        roadBoundsIndex.clear();
+        if (lastResults == null || lastResults.isEmpty()) return;
+        for (PolylineResult pr : lastResults) {
+            List<GeoPoint> pts = pr.getPoints();
+            if (pts == null || pts.isEmpty()) continue;
+            double minLat = Double.MAX_VALUE, maxLat = -Double.MAX_VALUE;
+            double minLon = Double.MAX_VALUE, maxLon = -Double.MAX_VALUE;
+            for (GeoPoint gp : pts) {
+                double la = gp.getLatitude();
+                double lo = gp.getLongitude();
+                if (la < minLat) minLat = la;
+                if (la > maxLat) maxLat = la;
+                if (lo < minLon) minLon = lo;
+                if (lo > maxLon) maxLon = lo;
+            }
+            // Pad ~100m in degrees
+            double padLat = 100.0 / 111320.0;
+            double padLon = 100.0 / (111320.0 * Math.cos(Math.toRadians((minLat + maxLat) / 2.0)) + 1e-9);
+            RoadBounds rb = new RoadBounds();
+            rb.road = pr;
+            rb.minLat = minLat - padLat;
+            rb.maxLat = maxLat + padLat;
+            rb.minLon = minLon - padLon;
+            rb.maxLon = maxLon + padLon;
+            roadBoundsIndex.add(rb);
+        }
+    }
+
     private void buildOptimizedColorSegments(List<GeoPoint> routePoints, List<Double> smoothDist) {
         List<ColorSegment> segments = new ArrayList<>();
-        double sampleInterval = 50.0;
+        //double sampleInterval = 50.0;
+        //double totalDist = smoothDist.get(smoothDist.size() - 1);
+
+        // NEW: Adaptive sampling interval based on route length
         double totalDist = smoothDist.get(smoothDist.size() - 1);
+        double sampleInterval = Math.max(50.0, totalDist / 200.0); // Max 200 samples
+
 
         for (double d = 0; d <= totalDist; d += sampleInterval) {
             GeoPoint point = getPointAtDistance(routePoints, d);
@@ -244,28 +304,76 @@ public class PremiumElevationGraphView extends View {
         if (lastResults == null || lastResults.isEmpty()) {
             return Color.parseColor("#CCCCCC");
         }
-        double minDist = Double.MAX_VALUE;
-        int bestScore = -1;
-        int roadsToCheck = Math.min(100, lastResults.size());
-        for (int i = 0; i < roadsToCheck; i++) {
-            PolylineResult road = lastResults.get(i);
-            List<GeoPoint> roadPoints = road.getPoints();
-            for (int j = 0; j < roadPoints.size(); j += 5) {
-                double dist = point.distanceToAsDouble(roadPoints.get(j));
-                if (dist < minDist && dist < 100.0) {
-                    minDist = dist;
-                    bestScore = road.getScore();
-                }
+
+        // 1) Filter candidate roads by bbox first (fast)
+        java.util.List<RoadBounds> candidates = new java.util.ArrayList<>();
+        double la = point.getLatitude();
+        double lo = point.getLongitude();
+        for (RoadBounds rb : roadBoundsIndex) {
+            if (la >= rb.minLat && la <= rb.maxLat && lo >= rb.minLon && lo <= rb.maxLon) {
+                candidates.add(rb);
             }
         }
-        return getColorFromScore(bestScore);
+
+        if (candidates.isEmpty()) {
+            return Color.parseColor("#CCCCCC");
+        }
+
+        // 2) Among candidates, choose nearest segment and copy its already-decided color
+        double bestDist = Double.MAX_VALUE;
+        PolylineResult bestRoad = null;
+        for (RoadBounds rb : candidates) {
+            List<GeoPoint> rp = rb.road.getPoints();
+            if (rp == null || rp.size() < 2) continue;
+            // Sample along the polyline at moderate resolution
+            int step = Math.max(1, rp.size() / 100);
+            for (int i = 1; i < rp.size(); i += step) {
+                double d = point.distanceToAsDouble(rp.get(i));
+                if (d < bestDist) {
+                    bestDist = d;
+                    bestRoad = rb.road;
+                    if (bestDist < 15.0) break; // good enough
+                }
+            }
+            if (bestDist < 15.0) break;
+        }
+
+        if (bestRoad == null) {
+            return Color.parseColor("#CCCCCC");
+        }
+
+        // Map to the exact polyline color used in the map via category
+        int color = getCategoryColorForRoad(bestRoad);
+        return color;
     }
 
-    private int getColorFromScore(int score) {
-        if (score >= 20) return Color.parseColor("#228B22");
-        else if (score >= 10) return Color.parseColor("#FFA500");
-        else if (score >= 0) return Color.parseColor("#DC143C");
-        else return Color.parseColor("#999999");
+    private int getCategoryColorForRoad(PolylineResult road) {
+        be.kuleuven.gt.grvlfinder.gpx_analysis.FilterManager.RoadCategory category;
+        try {
+            category = be.kuleuven.gt.grvlfinder.gpx_analysis.FilterManager
+                    .categorizeRoad(road.getScore(), road, bikeTypeManager);
+        } catch (Exception e) {
+            // Fallback to basic threshold if categorization fails
+            int s = road.getScore();
+            if (s >= 20) return 0xDD228B22; // green
+            else if (s >= 10) return 0xDDFFA500; // yellow
+            else if (s >= 0) return 0xCCDC143C; // red
+            else return 0xDD999999; // gray
+        }
+
+        // Match PolylineRenderer colors exactly
+        switch (category) {
+            case GREEN:
+                return 0xDD228B22;  // Forest green
+            case YELLOW:
+                return 0xDDFFA500;  // Orange
+            case RED:
+                return 0xCCDC143C;  // Crimson red
+            case BLUE:
+                return 0xDD4169E1;  // Royal blue for asphalt
+            default:
+                return 0xDD999999;  // Gray
+        }
     }
 
     private static class ColorSegment {
@@ -496,13 +604,24 @@ public class PremiumElevationGraphView extends View {
 
     private void drawQualitySegments(Canvas canvas, float graphLeft, float graphBottom,
                                      float graphWidth, float graphHeight, double elevationRange) {
-        if (roadQualityColors.isEmpty() || elevationPoints.size() < 2) return;
+        if (useSimplifiedRendering || roadQualityColors.isEmpty() || elevationPoints.size() < 2) {
+            return;
+        }
 
-        for (int i = 0; i < Math.min(elevationPoints.size() - 1, roadQualityColors.size()); i++) {
+        int n = Math.min(elevationPoints.size() - 1, roadQualityColors.size());
+        // Reduce draw calls for very long routes by skipping with stride
+        int stride = 1;
+        if (n > 4000) {
+            stride = Math.max(2, n / 2000); // cap to ~2000 quads
+        }
+
+        for (int i = 0; i < n; i += stride) {
+            int j = Math.min(i + stride, n - 1);
+
             double distStart = distancePoints.get(i);
-            double distEnd = distancePoints.get(i + 1);
+            double distEnd = distancePoints.get(j);
             double elevStart = elevationPoints.get(i);
-            double elevEnd = elevationPoints.get(i + 1);
+            double elevEnd = elevationPoints.get(j);
 
             float x1 = graphLeft + (float)(distStart / totalDistance) * graphWidth;
             float x2 = graphLeft + (float)(distEnd / totalDistance) * graphWidth;
@@ -688,5 +807,10 @@ public class PremiumElevationGraphView extends View {
         }
 
         return count > 0 ? totalSlope / count : 0.0;
+    }
+
+    public void setSimplifiedRenderingMode(boolean enabled) {
+        this.useSimplifiedRendering = enabled;
+        // When enabled, skip quality coloring entirely for speed
     }
 }

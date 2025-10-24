@@ -138,7 +138,7 @@ public class AllSegmentsVisibilityDialog {
 
             if (item.isCategory) {
                 v = LayoutInflater.from(ctx).inflate(R.layout.item_category_header, parent, false);
-                ((TextView) v.findViewById(R.id.tvCategoryName)).setText("📁 " + item.categoryName);
+                ((TextView) v.findViewById(R.id.tvCategoryName)).setText(item.categoryName);
             } else {
                 v = LayoutInflater.from(ctx).inflate(R.layout.item_segment, parent, false);
                 boolean visible = manager.isSegmentVisible(item.segment.getId());

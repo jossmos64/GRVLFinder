@@ -85,4 +85,6 @@
     <color name="segment_button_primary">#9370DB</color>
     <color name="segment_button_secondary">#D0B58A</color>
     <color name="segment_button_danger">#E53935</color>
+
+    <color name="component_osm_tags">#8B4513</color>
 </resources>

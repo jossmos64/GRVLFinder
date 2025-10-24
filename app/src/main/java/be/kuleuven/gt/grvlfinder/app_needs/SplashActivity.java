@@ -6,7 +6,7 @@ import android.os.Bundle;
 import android.widget.Button;
 import androidx.appcompat.app.AppCompatActivity;
 
-import be.kuleuven.gt.grvlfinder.gpx_analysis.MainActivity;
+import be.kuleuven.gt.grvlfinder.main.MainActivity;
 import be.kuleuven.gt.grvlfinder.R;
 
 public class SplashActivity extends AppCompatActivity {

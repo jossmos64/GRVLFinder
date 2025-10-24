@@ -20,6 +20,11 @@ import java.util.Map;
  *
  * NOW SUPPORTS TILED GEOTIFF FORMAT (used by SoilGrids)
  */
+/**
+ * @deprecated Use {@link EnhancedOfflineSoilService} instead.
+ * This class reads only 3 soil properties. Enhanced version reads 16.
+ */
+@Deprecated
 public class OfflineSoilService {
     private static final String TAG = "OfflineSoilService";
 
