@@ -4,81 +4,346 @@ import android.Manifest;
 import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.preference.PreferenceManager;
-
+import android.util.Log;
+import android.view.ViewGroup;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
-
+import org.mapsforge.core.model.LatLong;
+import org.mapsforge.map.android.graphics.AndroidGraphicFactory;
+import org.mapsforge.map.android.util.AndroidUtil;
+import org.mapsforge.map.android.view.MapView;
+import org.mapsforge.map.datastore.MapDataStore;
+import org.mapsforge.map.layer.cache.TileCache;
+import org.mapsforge.map.layer.renderer.TileRendererLayer;
+import org.mapsforge.map.reader.MapFile;
+import org.mapsforge.map.rendertheme.InternalRenderTheme;
 import org.osmdroid.config.Configuration;
+import org.osmdroid.tileprovider.tilesource.TileSourceFactory;
 import org.osmdroid.util.GeoPoint;
-import org.osmdroid.views.MapView;
+import org.osmdroid.views.overlay.Overlay;
+import org.osmdroid.views.overlay.mylocation.GpsMyLocationProvider;
 import org.osmdroid.views.overlay.mylocation.MyLocationNewOverlay;
-
+import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
+import be.kuleuven.gt.grvlfinder.offline_maps.OfflineDataManager;
+import be.kuleuven.gt.grvlfinder.offline_maps.OSMStorageManager;
 
+/**
+ * FIXED: BaseMapActivity with proper initialization and compatibility
+ * Now correctly handles osmdroid's List<Overlay> return type
+ */
 public abstract class BaseMapActivity extends AppCompatActivity {
-
+    private static final String TAG = "BaseMapActivity";
     protected static final int REQUEST_PERMISSIONS_REQUEST_CODE = 1;
-    protected MapView map;
-    protected MyLocationNewOverlay locationOverlay;
+
+    protected org.osmdroid.views.MapView osmdroidMap;
+    protected MapView mapsforgeMap;
+
     protected SharedPreferences prefs;
+    protected OfflineDataManager offlineDataManager;
+    protected MyLocationNewOverlay locationOverlay;
+    protected org.osmdroid.views.MapView map;
+
+    private TileRendererLayer tileRendererLayer;
+    private boolean isOfflineMode = false;
+    private ViewGroup mapContainer;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        Configuration.getInstance().load(
-                getApplicationContext(),
-                PreferenceManager.getDefaultSharedPreferences(getApplicationContext())
-        );
+        // Initialize libraries
+        Configuration.getInstance().load(this, PreferenceManager.getDefaultSharedPreferences(this));
+        AndroidGraphicFactory.createInstance(getApplication());
 
         prefs = PreferenceManager.getDefaultSharedPreferences(this);
-    }
+        offlineDataManager = new OfflineDataManager(this);
 
-    protected void initializeMap(MapView mapView) {
-        this.map = mapView;
-
-        map.setMultiTouchControls(true);
-        map.setBuiltInZoomControls(false);
-
-        // Start met Europa
-        GeoPoint europeCenter = new GeoPoint(50.0, 10.0);
-        map.getController().setZoom(5.0);
-        map.getController().setCenter(europeCenter);
-
-        enableMyLocation();
-
-        if (locationOverlay != null) {
-            locationOverlay.runOnFirstFix(() -> {
-                runOnUiThread(() -> {
-                    GeoPoint myLocation = locationOverlay.getMyLocation();
-                    if (myLocation != null) {
-                        map.getController().animateTo(myLocation); // centreer op locatie
-
-                        // Vloeiend inzoomen van huidig zoom 6 naar 16
-                        new Thread(() -> {
-                            for (int z = 6; z <= 16; z++) {
-                                int zoom = z;
-                                runOnUiThread(() -> map.getController().setZoom(zoom));
-                                try { Thread.sleep(150); } catch (InterruptedException ignored) {}
-                            }
-                        }).start();
-                    }
-                });
-            });
-        }
         requestPermissionsIfNecessary();
     }
 
+    /**
+     * FIXED: Initialize map with proper container reference
+     */
+    protected void initializeMap(ViewGroup container) {
+        if (container == null) {
+            Log.e(TAG, "❌ Map container is null!");
+            return;
+        }
 
+        this.mapContainer = container;
+        configureMapTileSource();
+    }
 
+    /**
+     * CRITICAL: Configure map based on downloaded files
+     */
+    protected void configureMapTileSource() {
+        if (offlineDataManager == null) {
+            offlineDataManager = new OfflineDataManager(this);
+        }
+
+        boolean shouldUseOffline = offlineDataManager.isOfflineMode();
+
+        if (shouldUseOffline) {
+            String regionId = findDownloadedRegion();
+
+            if (regionId != null) {
+                Log.d(TAG, "🗺️ Switching to OFFLINE map: " + regionId);
+                switchToMapsforge(regionId);
+                return;
+            } else {
+                Log.w(TAG, "⚠️ Offline mode enabled but no .map file found");
+            }
+        }
+
+        Log.d(TAG, "🌐 Online mode: Using OSM tiles");
+        switchToOsmdroid();
+    }
+
+    /**
+     * Switch to Mapsforge (OFFLINE vector map)
+     */
+    private void switchToMapsforge(String regionId) {
+        File mapFile = new File(OSMStorageManager.getMapsDirectory(this), regionId + ".map");
+
+        if (!mapFile.exists()) {
+            Log.e(TAG, "Map file doesn't exist: " + mapFile.getAbsolutePath());
+            switchToOsmdroid();
+            return;
+        }
+
+        try {
+            // Save position if switching from osmdroid
+            double lat = 50.0, lon = 10.0;
+            byte zoom = 8;
+
+            if (osmdroidMap != null) {
+                GeoPoint center = (GeoPoint) osmdroidMap.getMapCenter();
+                lat = center.getLatitude();
+                lon = center.getLongitude();
+                zoom = (byte) osmdroidMap.getZoomLevelDouble();
+
+                // Remove osmdroid
+                mapContainer.removeView(osmdroidMap);
+                osmdroidMap.onDetach();
+                osmdroidMap = null;
+            }
+
+            // Create Mapsforge map
+            if (mapsforgeMap == null) {
+                mapsforgeMap = new MapView(this);
+                mapsforgeMap.setClickable(true);
+                mapsforgeMap.getMapScaleBar().setVisible(true);
+                mapsforgeMap.setBuiltInZoomControls(false);
+
+                mapContainer.addView(mapsforgeMap);
+            }
+
+            // Load map file
+            MapDataStore mapDataStore = new MapFile(mapFile);
+
+            TileCache tileCache = AndroidUtil.createTileCache(
+                    this,
+                    "mapcache",
+                    mapsforgeMap.getModel().displayModel.getTileSize(),
+                    1f,
+                    mapsforgeMap.getModel().frameBufferModel.getOverdrawFactor()
+            );
+
+            // Remove old layer
+            if (tileRendererLayer != null) {
+                mapsforgeMap.getLayerManager().getLayers().remove(tileRendererLayer);
+                tileRendererLayer.onDestroy();
+            }
+
+            // Create new rendering layer
+            tileRendererLayer = new TileRendererLayer(
+                    tileCache,
+                    mapDataStore,
+                    mapsforgeMap.getModel().mapViewPosition,
+                    AndroidGraphicFactory.INSTANCE
+            );
+
+            tileRendererLayer.setXmlRenderTheme(InternalRenderTheme.DEFAULT);
+            mapsforgeMap.getLayerManager().getLayers().add(tileRendererLayer);
+
+            // Set position
+            mapsforgeMap.setCenter(new LatLong(lat, lon));
+            mapsforgeMap.setZoomLevel(zoom);
+
+            isOfflineMode = true;
+            Log.d(TAG, "✅ OFFLINE map loaded: " + mapFile.getName());
+            Log.d(TAG, "   File size: " + OSMStorageManager.formatSize(mapFile.length()));
+
+        } catch (Exception e) {
+            Log.e(TAG, "Failed to load Mapsforge map", e);
+            switchToOsmdroid();
+        }
+    }
+
+    /**
+     * Switch to osmdroid (ONLINE raster tiles)
+     */
+    private void switchToOsmdroid() {
+        double lat = 50.0, lon = 10.0;
+        double zoom = 8.0;
+
+        if (mapsforgeMap != null) {
+            LatLong center = mapsforgeMap.getModel().mapViewPosition.getCenter();
+            lat = center.latitude;
+            lon = center.longitude;
+            zoom = mapsforgeMap.getModel().mapViewPosition.getZoomLevel();
+
+            // Remove Mapsforge
+            if (tileRendererLayer != null) {
+                mapsforgeMap.getLayerManager().getLayers().remove(tileRendererLayer);
+                tileRendererLayer.onDestroy();
+                tileRendererLayer = null;
+            }
+
+            mapContainer.removeView(mapsforgeMap);
+            mapsforgeMap.destroyAll();
+            mapsforgeMap = null;
+        }
+
+        // Create osmdroid map
+        if (osmdroidMap == null) {
+            osmdroidMap = new org.osmdroid.views.MapView(this);
+            osmdroidMap.setTileSource(TileSourceFactory.MAPNIK);
+            osmdroidMap.setMultiTouchControls(true);
+            osmdroidMap.setBuiltInZoomControls(false);
+
+            // Add location overlay
+            locationOverlay = new MyLocationNewOverlay(new GpsMyLocationProvider(this), osmdroidMap);
+            locationOverlay.enableMyLocation();
+            osmdroidMap.getOverlays().add(locationOverlay);
+
+            mapContainer.addView(osmdroidMap);
+        }
+
+        // Set position
+        osmdroidMap.getController().setZoom(zoom);
+        osmdroidMap.getController().setCenter(new GeoPoint(lat, lon));
+
+        // CRITICAL: Set map reference for compatibility
+        map = osmdroidMap;
+
+        isOfflineMode = false;
+        Log.d(TAG, "✅ ONLINE map active");
+    }
+
+    /**
+     * Find any downloaded .map file
+     */
+    private String findDownloadedRegion() {
+        File mapsDir = OSMStorageManager.getMapsDirectory(this);
+        File[] files = mapsDir.listFiles();
+
+        if (files != null) {
+            for (File file : files) {
+                if (file.getName().endsWith(".map") && file.length() > 100 * 1024) {
+                    String regionId = file.getName().replace(".map", "");
+                    Log.d(TAG, "Found map: " + regionId + " (" +
+                            OSMStorageManager.formatSize(file.length()) + ")");
+                    return regionId;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * FIXED: Get currently active map view (compatibility method)
+     */
+    protected org.osmdroid.views.MapView getMapView() {
+        return osmdroidMap;
+    }
+
+    /**
+     * NEW: Get bounding box from active map (works for both types)
+     */
+    public org.osmdroid.util.BoundingBox getBoundingBox() {
+        if (osmdroidMap != null) {
+            return osmdroidMap.getBoundingBox();
+        } else if (mapsforgeMap != null) {
+            org.mapsforge.core.model.BoundingBox mfBox = mapsforgeMap.getBoundingBox();
+            return new org.osmdroid.util.BoundingBox(
+                    mfBox.maxLatitude,
+                    mfBox.maxLongitude,
+                    mfBox.minLatitude,
+                    mfBox.minLongitude
+            );
+        }
+        // Default fallback (centered on Belgium)
+        return new org.osmdroid.util.BoundingBox(51.5, 6.4, 49.5, 2.5);
+    }
+
+    /**
+     * NEW: Check if currently using Mapsforge offline mode
+     */
+    public boolean isUsingMapsforgeOffline() {
+        return isOfflineMode && mapsforgeMap != null;
+    }
+
+    /**
+     * NEW: Invalidate/refresh map (works for both types)
+     */
+    public void invalidateMap() {
+        if (osmdroidMap != null) {
+            osmdroidMap.invalidate();
+        } else if (mapsforgeMap != null) {
+            // Mapsforge automatically redraws, but we can force it
+            mapsforgeMap.getLayerManager().redrawLayers();
+        }
+    }
+
+    /**
+     * FIXED: Get overlays list (only works for osmdroid)
+     * Returns List<Overlay> which is the correct type
+     */
+    public List<Overlay> getOverlays() {
+        if (osmdroidMap != null) {
+            return osmdroidMap.getOverlays();
+        }
+        // Return empty list if using Mapsforge (overlays work differently)
+        return new ArrayList<>();
+    }
+
+    /**
+     * NEW: Get current map center (works for both map types)
+     */
+    public GeoPoint getCurrentCenter() {
+        if (osmdroidMap != null) {
+            return (GeoPoint) osmdroidMap.getMapCenter();
+        } else if (mapsforgeMap != null) {
+            LatLong center = mapsforgeMap.getModel().mapViewPosition.getCenter();
+            return new GeoPoint(center.latitude, center.longitude);
+        }
+        return new GeoPoint(50.0, 10.0); // Default
+    }
+
+    /**
+     * NEW: Get current zoom level (works for both map types)
+     */
+    public double getCurrentZoom() {
+        if (osmdroidMap != null) {
+            return osmdroidMap.getZoomLevelDouble();
+        } else if (mapsforgeMap != null) {
+            return mapsforgeMap.getModel().mapViewPosition.getZoomLevel();
+        }
+        return 8.0; // Default
+    }
 
     private void requestPermissionsIfNecessary() {
         String[] permissions = {
                 Manifest.permission.ACCESS_FINE_LOCATION,
                 Manifest.permission.ACCESS_COARSE_LOCATION,
+                Manifest.permission.WRITE_EXTERNAL_STORAGE,
                 Manifest.permission.INTERNET
         };
 
@@ -91,44 +356,48 @@ public abstract class BaseMapActivity extends AppCompatActivity {
         }
 
         if (!listPermissionsNeeded.isEmpty()) {
-            ActivityCompat.requestPermissions(
-                    this,
+            ActivityCompat.requestPermissions(this,
                     listPermissionsNeeded.toArray(new String[0]),
-                    REQUEST_PERMISSIONS_REQUEST_CODE
-            );
-        } else {
-            enableMyLocation();
+                    REQUEST_PERMISSIONS_REQUEST_CODE);
         }
-    }
-
-    protected void enableMyLocation() {
-        if (locationOverlay == null && map != null) {
-            locationOverlay = new MyLocationNewOverlay(map);
-            locationOverlay.enableMyLocation();
-            map.getOverlays().add(locationOverlay);
-            map.invalidate();
-        }
-    }
-
-    @Override
-    public void onRequestPermissionsResult(int requestCode,
-                                           @NonNull String[] permissions,
-                                           @NonNull int[] grantResults) {
-        if (requestCode == REQUEST_PERMISSIONS_REQUEST_CODE) {
-            enableMyLocation();
-        }
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        if (map != null) map.onResume();
+        if (osmdroidMap != null) {
+            osmdroidMap.onResume();
+        }
+        if (locationOverlay != null) {
+            locationOverlay.enableMyLocation();
+        }
+        // Reconfigure in case settings changed
+        configureMapTileSource();
     }
 
     @Override
     protected void onPause() {
         super.onPause();
-        if (map != null) map.onPause();
+        if (osmdroidMap != null) {
+            osmdroidMap.onPause();
+        }
+        if (locationOverlay != null) {
+            locationOverlay.disableMyLocation();
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        if (osmdroidMap != null) {
+            osmdroidMap.onDetach();
+        }
+        if (mapsforgeMap != null) {
+            if (tileRendererLayer != null) {
+                tileRendererLayer.onDestroy();
+            }
+            mapsforgeMap.destroyAll();
+        }
+        AndroidGraphicFactory.clearResourceMemoryCache();
     }
 }

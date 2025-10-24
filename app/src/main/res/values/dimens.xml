@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Weather Legend View -->
+    <dimen name="weather_legend_padding">12dp</dimen>
+    <dimen name="weather_legend_padding_vertical">8dp</dimen>
+    <dimen name="weather_legend_corner_radius">12dp</dimen>
+    <dimen name="weather_legend_border_width">2dp</dimen>
+    <dimen name="weather_legend_icon_size">24sp</dimen>
+    <dimen name="weather_legend_text_size">12sp</dimen>
+    <dimen name="weather_legend_label_size">10sp</dimen>
+
+    <!-- Weather Dialog -->
+    <dimen name="weather_dialog_padding">24dp</dimen>
+    <dimen name="weather_dialog_header_padding">32dp</dimen>
+    <dimen name="weather_dialog_header_padding_vertical">40dp</dimen>
+    <dimen name="weather_dialog_card_elevation">4dp</dimen>
+    <dimen name="weather_dialog_card_radius">16dp</dimen>
+    <dimen name="weather_dialog_card_padding">20dp</dimen>
+
+    <!-- Text Sizes -->
+    <dimen name="weather_dialog_icon_size">64sp</dimen>
+    <dimen name="weather_dialog_title_size">24sp</dimen>
+    <dimen name="weather_dialog_subtitle_size">14sp</dimen>
+    <dimen name="weather_dialog_card_title_size">16sp</dimen>
+    <dimen name="weather_dialog_stat_value_size">24sp</dimen>
+    <dimen name="weather_dialog_stat_label_size">12sp</dimen>
+    <dimen name="weather_dialog_text_size">14sp</dimen>
+    <dimen name="weather_dialog_text_small_size">12sp</dimen>
+
+    <!-- Spacing -->
+    <dimen name="weather_spacing_small">8dp</dimen>
+    <dimen name="weather_spacing_medium">12dp</dimen>
+    <dimen name="weather_spacing_large">16dp</dimen>
+    <dimen name="weather_spacing_xlarge">24dp</dimen>
+
+    <!-- Button -->
+    <dimen name="weather_button_padding_vertical">16dp</dimen>
+    <dimen name="weather_button_corner_radius">24dp</dimen>
+    <dimen name="weather_button_text_size">16sp</dimen>
+
+    <!-- Daily Weather Bar -->
+    <dimen name="weather_day_bar_height">24dp</dimen>
+    <dimen name="weather_day_bar_corner_radius">12dp</dimen>
+    <dimen name="weather_day_date_width">80dp</dimen>
+    <dimen name="weather_day_value_width">60dp</dimen>
+
+    <!-- Status Dot -->
+    <dimen name="weather_status_dot_size">20sp</dimen>
+
+    <!-- Segment Dialog Dimensions -->
+    <dimen name="segment_dialog_padding">16dp</dimen>
+    <dimen name="segment_dialog_margin">24dp</dimen>
+    <dimen name="segment_dialog_corner_radius">12dp</dimen>
+
+    <!-- Segment Item Dimensions -->
+    <dimen name="segment_item_padding">12dp</dimen>
+    <dimen name="segment_item_height">72dp</dimen>
+    <dimen name="segment_item_spacing">8dp</dimen>
+
+    <!-- Text Sizes -->
+    <dimen name="segment_title_text_size">20sp</dimen>
+    <dimen name="segment_name_text_size">16sp</dimen>
+    <dimen name="segment_info_text_size">14sp</dimen>
+    <dimen name="segment_label_text_size">12sp</dimen>
+
+    <!-- Icon Sizes -->
+    <dimen name="segment_checkbox_size">24sp</dimen>
+    <dimen name="segment_icon_size">24dp</dimen>
+
+    <!-- Button Dimensions -->
+    <dimen name="segment_button_height">48dp</dimen>
+    <dimen name="segment_button_padding">16dp</dimen>
+    <dimen name="segment_button_corner_radius">8dp</dimen>
+
+    <!-- List Dimensions -->
+    <dimen name="segment_list_divider">1dp</dimen>
+    <dimen name="segment_header_height">48dp</dimen>
+
+    <!-- Map Overlay -->
+    <dimen name="segment_line_width">10dp</dimen>
+    <dimen name="segment_point_radius">8dp</dimen>
+</resources>

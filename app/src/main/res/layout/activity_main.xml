@@ -6,112 +6,53 @@
     android:layout_height="match_parent">
 
     <!-- MapView -->
-    <org.osmdroid.views.MapView
+    <FrameLayout
         android:id="@+id/map"
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 
-    <!-- Top Buttons Container -->
+    <!-- ========== SIMPLIFIED TOP BUTTONS (4 ONLY) ========== -->
     <LinearLayout
         android:id="@+id/topButtonContainer"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:orientation="vertical"
         android:layout_gravity="top|end"
-        android:layout_marginTop="40dp"
+        android:layout_marginTop="60dp"
         android:layout_marginEnd="20dp"
         android:gravity="center">
 
-        <!-- First row: Bike & Tutorial -->
+        <!-- Row 1: Bike Settings & Tools -->
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:layout_marginBottom="8dp">
-
+            android:orientation="horizontal">
 
             <Button
-                android:id="@+id/tutorialButton"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="❓"
-                android:backgroundTint="#d0b58a"
-                app:cornerRadius="8dp"
-                android:textColor="@color/white"
-                android:layout_marginEnd="8dp"/>
-
-
-            <Button
-                android:id="@+id/settingsButton"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="📖"
-                android:backgroundTint="#d0b58a"
-                app:cornerRadius="8dp"
-                android:textColor="@color/white"/>
-
-        </LinearLayout>
-
-        <!-- Second row: Draw & Settings -->
-        <LinearLayout
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:layout_marginBottom="8dp">
-
-            <Button
-                android:id="@+id/bikeTypeButton"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:id="@+id/bikeSettingsButton"
+                android:layout_width="90dp"
+                android:layout_height="90dp"
                 android:text="🚵‍♂️"
-                android:textSize="10dp"
+                android:textSize="24sp"
                 android:backgroundTint="#d0b58a"
-                app:cornerRadius="8dp"
+                app:cornerRadius="12dp"
                 android:textColor="@color/white"
-                android:layout_marginEnd="8dp"/>
-
-
+                android:contentDescription="Bike Settings Menu"
+                android:layout_marginEnd="6dp"/>
 
             <Button
-                android:id="@+id/criteriaButton"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="⚙️"
-                app:cornerRadius="8dp"
+                android:id="@+id/toolsButton"
+                android:layout_width="90dp"
+                android:layout_height="90dp"
+                android:text="🗺️"
+                android:textSize="24sp"
                 android:backgroundTint="#d0b58a"
-                android:textColor="@color/white"/>
+                app:cornerRadius="12dp"
+                android:textColor="@color/white"
+                android:contentDescription="Tools Menu"/>
         </LinearLayout>
 
-        <!-- Third row: GPX Analyzer & Weather -->
-        <LinearLayout
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:layout_marginBottom="8dp">
-
-            <Button
-                android:id="@+id/gpxAnalyzerButton"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="📊"
-                android:backgroundTint="#d0b58a"
-                app:cornerRadius="8dp"
-                android:textColor="@color/white"
-                android:layout_marginEnd="8dp"/>
-
-            <!-- NEW: Weather Button -->
-            <Button
-                android:id="@+id/weatherButton"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="☁️"
-                android:backgroundTint="#d0b58a"
-                app:cornerRadius="8dp"
-                android:textColor="@color/white"
-                android:contentDescription="Weather information"/>
-        </LinearLayout>
-
-        <!-- Fourth row: Settings -->
+        <!-- Row 2: Favorites & Help -->
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -119,62 +60,62 @@
 
             <Button
                 android:id="@+id/favoritesButton"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:layout_width="90dp"
+                android:layout_height="90dp"
                 android:text="💜"
+                android:textSize="24sp"
                 android:contentDescription="Favorite Segments"
                 android:backgroundTint="#d0b58a"
-                app:cornerRadius="8dp"
+                app:cornerRadius="12dp"
                 android:textColor="@android:color/white"
-                android:layout_marginEnd="8dp"/>
+                android:layout_marginEnd="6dp"/>
 
             <Button
-                android:id="@+id/drawExploreButton"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="✏️"
+                android:id="@+id/helpButton"
+                android:layout_width="90dp"
+                android:layout_height="90dp"
+                android:text="❓"
+                android:textSize="24sp"
                 android:backgroundTint="#d0b58a"
-                app:cornerRadius="8dp"
-                android:textColor="@color/white"/>
-
-
+                app:cornerRadius="12dp"
+                android:textColor="@color/white"
+                android:contentDescription="Help Menu"/>
         </LinearLayout>
 
-        <Button
-            android:id="@+id/mudAnalysisButton"
+        <!-- Hidden Street View Mode Buttons (shown when Street View active) -->
+        <LinearLayout
+            android:id="@+id/streetViewModeContainer"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="🌧️"
-            android:backgroundTint="#d0b58a"
-            app:cornerRadius="8dp"
-            android:padding="8dp" />
+            android:orientation="vertical"
+            android:layout_marginTop="12dp"
+            android:visibility="gone">
 
-        <Button
-            android:id="@+id/streetViewButton"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:backgroundTint="#d0b58a"
-            android:text="📸"
-            android:textSize="20sp"
-            android:contentDescription="Street View"
-            android:elevation="4dp"
-            app:cornerRadius="8dp"/>
-<!--        <LinearLayout-->
-<!--            android:layout_width="wrap_content"-->
-<!--            android:layout_height="wrap_content"-->
-<!--            android:orientation="horizontal">-->
+            <Button
+                android:id="@+id/streetViewSequenceButton"
+                android:layout_width="56dp"
+                android:layout_height="56dp"
+                android:text="🎬"
+                android:textSize="20sp"
+                android:backgroundTint="#d0b58a"
+                android:contentDescription="Full Sequence Mode"
+                android:layout_marginBottom="8dp"
+                app:cornerRadius="12dp"/>
 
-<!--            <Button-->
-<!--                android:id="@+id/manageFavoritesButton"-->
-<!--                android:layout_width="wrap_content"-->
-<!--                android:layout_height="wrap_content"-->
-<!--                android:text="👁️"-->
-<!--                android:backgroundTint="#d0b58a"-->
-<!--                android:padding="8dp" />-->
-<!--        </LinearLayout>-->
+            <Button
+                android:id="@+id/streetViewSingleButton"
+                android:layout_width="56dp"
+                android:layout_height="56dp"
+                android:text="📷"
+                android:textSize="20sp"
+                android:backgroundTint="#d0b58a"
+                android:contentDescription="Single Image Mode"
+                app:cornerRadius="12dp"/>
+        </LinearLayout>
 
     </LinearLayout>
 
+    <!-- Elevation Graph Container -->
     <FrameLayout
         android:id="@+id/elevationGraphContainer"
         android:layout_width="match_parent"
@@ -192,7 +133,6 @@
             android:orientation="vertical"
             android:padding="8dp">
 
-            <!-- Header with title and close button -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -215,18 +155,16 @@
                     android:layout_height="32dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:src="@android:drawable/ic_menu_close_clear_cancel"
-                    android:tint="#666666"
+                    app:tint="#666666"
                     android:contentDescription="Close graph"/>
             </LinearLayout>
 
-            <!-- The actual elevation graph view -->
             <be.kuleuven.gt.grvlfinder.gpx_analysis.PremiumElevationGraphView
                 android:id="@+id/elevationGraphView"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
                 android:layout_weight="1"/>
 
-            <!-- Loading indicator -->
             <ProgressBar
                 android:id="@+id/elevationGraphProgress"
                 android:layout_width="wrap_content"
@@ -236,7 +174,7 @@
         </LinearLayout>
     </FrameLayout>
 
-    <!-- Bottom Buttons Container -->
+    <!-- Bottom Buttons Container (Export, Undo) -->
     <LinearLayout
         android:id="@+id/bottomButtonContainer"
         android:orientation="horizontal"
@@ -269,15 +207,6 @@
             android:textColor="@color/white"
             android:layout_marginEnd="4dp"
             android:layout_marginStart="4dp"/>
-
-        <Button
-            android:id="@+id/saveSegmentButton"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="💜 Save Favorite"
-            android:visibility="gone"
-            android:backgroundTint="#d0b58a"
-            android:textColor="@android:color/white" />
     </LinearLayout>
 
     <!-- Find Gravel Button -->
@@ -287,7 +216,7 @@
         android:layout_height="wrap_content"
         android:text="Find Gravel"
         android:fontFamily="@font/baloo_bhaina"
-        android:textSize="18dp"
+        android:textSize="18sp"
         app:cornerRadius="8dp"
         android:backgroundTint="#d0b58a"
         android:textColor="@color/white"
@@ -303,7 +232,7 @@
         android:layout_gravity="top|center_horizontal"
         android:layout_marginTop="400dp" />
 
-    <!-- Legend Container (Weather indicator will be added here programmatically) -->
+    <!-- Legend Container -->
     <LinearLayout
         android:id="@+id/legendContainer"
         android:orientation="vertical"
@@ -313,17 +242,7 @@
         android:layout_marginTop="40dp"
         android:layout_marginStart="20dp" />
 
-    <!-- Color Filter Container -->
-    <LinearLayout
-        android:id="@+id/colorFilterContainer"
-        android:orientation="horizontal"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="top|start"
-        android:layout_marginTop="290dp"
-        android:layout_marginStart="20dp" />
-
-    <!-- OSM Attribution - Now Clickable -->
+    <!-- OSM Attribution -->
     <TextView
         android:id="@+id/osmAttribution"
         android:layout_width="wrap_content"
@@ -337,4 +256,30 @@
         android:textColor="#0066CC"
         android:clickable="true"
         android:focusable="true"/>
+
+    <!-- Hidden buttons (kept for compatibility but not displayed) -->
+    <Button android:id="@+id/bikeTypeButton" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone"/>
+    <Button android:id="@+id/criteriaButton" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone"/>
+    <Button android:id="@+id/mudAnalysisButton" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone"/>
+    <Button android:id="@+id/gpxAnalyzerButton" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone"/>
+    <Button android:id="@+id/drawExploreButton" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone"/>
+    <Button android:id="@+id/streetViewButton" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone"/>
+    <Button android:id="@+id/weatherButton" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone"/>
+    <Button android:id="@+id/tutorialButton" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone"/>
+    <Button android:id="@+id/settingsButton" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone"/>
+
+    <TextView
+        android:id="@+id/offlineModeIndicator"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_below="@id/bottomButtonContainer"
+        android:layout_alignParentEnd="true"
+        android:layout_margin="8dp"
+        android:background="#CC4CAF50"
+        android:padding="8dp"
+        android:text="📡 OFFLINE"
+        android:textColor="@android:color/white"
+        android:textStyle="bold"
+        android:visibility="gone" />
+
 </FrameLayout>
